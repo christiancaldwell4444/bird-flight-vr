@@ -23,6 +23,8 @@ var flap_timer := 0.0
 var flap_strength := 0.0
 var flap_started := false
 var tangential_accel := 0.0
+## Seconds of hard acceleration used from the burst budget (ledger C3).
+var accel_burst := 0.0
 var velocity := Vector3.ZERO
 
 
@@ -49,6 +51,7 @@ func perch(new_heading: float) -> void:
 	climb = 0.0
 	flap_timer = 0.0
 	tangential_accel = 0.0
+	accel_burst = 0.0
 	velocity = Vector3.ZERO
 
 
@@ -106,7 +109,15 @@ func step(intent: Dictionary, dt: float) -> Vector3:
 	if accel > 0.0:
 		# Ease into the top speed instead of hitting a wall.
 		accel *= clampf((c("max_speed") - speed) / c("soft_max_band"), 0.0, 1.0)
-	accel = clampf(accel, -c("accel_cap"), c("accel_cap"))
+	# Hard speed changes are allowed only in short bursts (ledger C3): once the
+	# burst budget is spent the cap drops to a gentle sustained value, and the
+	# budget refills slowly while acceleration stays gentle.
+	var cap := c("accel_cap") if accel_burst < c("accel_burst_s") else c("accel_sustained")
+	accel = clampf(accel, -cap, cap)
+	if absf(accel) > c("accel_sustained"):
+		accel_burst += dt
+	else:
+		accel_burst = maxf(0.0, accel_burst - dt * c("accel_burst_recover"))
 	var new_speed := clampf(speed + accel * dt, c("min_speed"), c("max_speed"))
 	tangential_accel = (new_speed - speed) / dt
 	speed = new_speed

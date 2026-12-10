@@ -74,6 +74,24 @@ func test_yaw_rate_and_yaw_accel_are_capped() -> void:
 		last = m.yaw_rate
 
 
+func test_hard_acceleration_stays_brief_under_repeated_dives() -> void:
+	# Ledger C3: whatever the player does, hard speed changes stay a small share of flight.
+	var m := _model()
+	_launch(m)
+	var limits := Tuning.limits()
+	var thr := float(limits["C3_brief_accel_threshold"])
+	var above := 0
+	var total := 0
+	for k in 10:
+		var intent := {"spread": 0.1, "pitch": -1.0} if k % 2 == 0 else {"spread": 1.0, "pitch": 1.0}
+		for i in int(4.0 / DT):
+			m.step(intent, DT)
+			total += 1
+			if absf(m.tangential_accel) > thr:
+				above += 1
+	assert_float(float(above) / float(total)).is_less_equal(float(limits["C3_max_share_above_threshold"]))
+
+
 func test_positive_bank_turns_right() -> void:
 	var m := _model()
 	_launch(m)
