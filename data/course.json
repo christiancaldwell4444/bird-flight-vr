@@ -1,0 +1,39 @@
+{
+  "_note": "Grey-box course. Every ring is placed by hand to test one flight move; filler pillars are seeded and kept away from the ring line.",
+  "start": {"pos": [0, 122, 0], "heading_deg": 0},
+  "ring_radius": 7.0,
+  "rings": [
+    {"pos": [0, 95, -60],   "tests": "first dive off the tower"},
+    {"pos": [0, 60, -140],  "tests": "hold the dive"},
+    {"pos": [0, 30, -230],  "tests": "low line into the canyon"},
+    {"pos": [0, 25, -320],  "tests": "fast low glide between walls"},
+    {"pos": [10, 30, -420], "tests": "small correction at speed"},
+    {"pos": [40, 55, -520], "tests": "swoop up out of the canyon"},
+    {"pos": [100, 70, -580],"tests": "climbing right turn"},
+    {"pos": [170, 55, -580],"tests": "level right turn"},
+    {"pos": [230, 40, -520],"tests": "descending turn back"},
+    {"pos": [250, 28, -440],"tests": "thread the arch"},
+    {"pos": [230, 60, -340],"tests": "flap to climb"},
+    {"pos": [180, 90, -260],"tests": "final high ring"}
+  ],
+  "blocks": [
+    {"name": "start_tower",  "pos": [0, 60, 0],      "size": [10, 120, 10]},
+    {"name": "far_tower",    "pos": [210, 50, -210], "size": [12, 100, 12]},
+    {"name": "canyon_left",  "pos": [-32, 40, -360], "size": [4, 80, 200]},
+    {"name": "canyon_right", "pos": [32, 40, -360],  "size": [4, 80, 200]},
+    {"name": "arch_left",    "pos": [232, 25, -440], "size": [6, 50, 6]},
+    {"name": "arch_right",   "pos": [268, 25, -440], "size": [6, 50, 6]},
+    {"name": "arch_top",     "pos": [250, 53, -440], "size": [48, 6, 6]}
+  ],
+  "filler": {
+    "seed": 7,
+    "count": 70,
+    "area_min": [-300, -800],
+    "area_max": [500, 200],
+    "height_range": [20, 90],
+    "width_range": [6, 14],
+    "clearance_from_ring_line": 30.0,
+    "clearance_from_blocks": 20.0
+  },
+  "ground_size": 2400
+}

@@ -1,0 +1,1 @@
+Trimmed copy of Godot XR Tools 4.6.0 (MIT, https://github.com/GodotVR/godot-xr-tools): only the vignette and fade effects and the helpers they need. Replace with the full addon when hands, pickups or other tools are needed.
