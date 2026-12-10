@@ -1,6 +1,6 @@
 {
   "_note": "Grey-box course. Every ring is placed by hand to test one flight move; filler pillars are seeded and kept away from the ring line.",
-  "start": {"pos": [0, 122, 0], "heading_deg": 0},
+  "start": {"pos": [0, 122, -4], "heading_deg": 0},
   "ring_radius": 7.0,
   "rings": [
     {"pos": [0, 95, -60],   "tests": "first dive off the tower"},

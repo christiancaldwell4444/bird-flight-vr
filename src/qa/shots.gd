@@ -12,7 +12,7 @@ const OUT := "res://qa-out/shots"
 
 ## name, eye position, look-at target, vignette radius, fade
 var poses := [
-	["01_perch_start", Vector3(0, 122, 0), Vector3(0, 95, -60), 1.0, 0.0],
+	["01_perch_start", Vector3(0, 122, -4), Vector3(0, 95, -60), 1.0, 0.0],
 	["02_canyon_entry", Vector3(0, 32, -200), Vector3(0, 25, -320), 1.0, 0.0],
 	["03_arch_approach", Vector3(245, 32, -380), Vector3(250, 28, -440), 1.0, 0.0],
 	["04_hard_turn_vignette", Vector3(100, 72, -560), Vector3(170, 55, -580), 0.5, 0.0],
