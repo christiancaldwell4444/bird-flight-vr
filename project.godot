@@ -65,4 +65,5 @@ anti_aliasing/quality/msaa_3d=1
 openxr/enabled=true
 openxr/foveation_level=3
 openxr/foveation_dynamic=true
+openxr/foveation_eye_tracked=false
 shaders/enabled=true
