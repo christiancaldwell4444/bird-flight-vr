@@ -5,10 +5,11 @@ class_name Main
 extends Node3D
 ## Entry point. Starts in the headset when OpenXR is running, otherwise on the
 ## desktop with keyboard controls (A/D bank, W dive, S climb, Space flap,
-## Shift tuck, V variant, R respawn). QA sets boot_mode = "bot" first.
+## Shift tuck, V next version, R respawn). QA sets boot_mode = "bot" first.
 
 static var boot_mode := ""
-static var boot_variant := ""
+## Version id from data/versions.json ("" = the default).
+static var boot_version := ""
 
 var course: Course
 var bird: BirdRig
@@ -51,4 +52,4 @@ func _ready() -> void:
 	bird = BirdRig.new()
 	bird.name = "Bird"
 	add_child(bird)
-	bird.setup(mode, course, boot_variant)
+	bird.setup(mode, course, boot_version)

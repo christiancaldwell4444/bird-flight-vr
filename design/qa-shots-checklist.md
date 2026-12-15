@@ -5,7 +5,7 @@ The agent checks each shot in `qa-out/shots/` against these lines and writes yes
 
 | Shot | Must show |
 |---|---|
-| 01_perch_start | Beak low in view; first orange ring clearly visible ahead and below; launch hint text readable; ground grid gives a sense of height |
+| 01_perch_start | Black beak low in view; version list readable ahead with the current version marked (>); first orange ring clearly visible ahead and below; launch hint text readable; ground grid gives a sense of height |
 | 02_canyon_entry | Both canyon walls visible; next ring readable against the walls |
 | 03_arch_approach | Arch and the ring under it both visible; gap obviously flyable |
 | 04_hard_turn_vignette | Dark ring at the edges, centre clear; HUD still readable |

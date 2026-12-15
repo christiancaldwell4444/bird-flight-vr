@@ -33,6 +33,7 @@ func _run() -> void:
 	await get_tree().physics_frame
 	var bird := main.bird
 	bird.set_physics_process(false)
+	bird.set_process(false)
 	for p in poses:
 		var eye: Vector3 = p[1]
 		var look: Vector3 = p[2]
@@ -44,7 +45,9 @@ func _run() -> void:
 		bird.vignette.set("radius", p[3])
 		bird.fade = p[4]
 		bird._apply_fade()
-		bird._update_hud({})
+		bird._update_hud()
+		# The version list shows on the perch only (shot 01).
+		bird.version_list.visible = p[0] == "01_perch_start"
 		for i in 4:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw

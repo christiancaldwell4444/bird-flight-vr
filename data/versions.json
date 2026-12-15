@@ -1,0 +1,29 @@
+{
+  "_note": "Playable versions in this build, shown in this order in the in-game list. Rule (Luna, 2026-12-14): every build holds the current iteration plus the previous two, no more. Each entry names its own controller, tuning, comfort limits and QA files, so a version is frozen by never editing its files. Older iterations drop off the list (their folders can then be deleted).",
+  "max_iterations": 3,
+  "default": "v1-wings",
+  "versions": [
+    {
+      "id": "v1-wings",
+      "iteration": 1,
+      "label": "v1 A: arms steer, flap",
+      "controller": "res://src/versions/v1/v1_controller.gd",
+      "tuning": "res://data/v1/flight_tuning.json",
+      "variant": "wings",
+      "limits": "res://data/v1/comfort_limits.json",
+      "scenarios": "res://data/v1/qa_scenarios.json",
+      "autopilot": "res://src/qa/autopilots/v1_autopilot.gd"
+    },
+    {
+      "id": "v1-head",
+      "iteration": 1,
+      "label": "v1 B: head steers, flap",
+      "controller": "res://src/versions/v1/v1_controller.gd",
+      "tuning": "res://data/v1/flight_tuning.json",
+      "variant": "gaze",
+      "limits": "res://data/v1/comfort_limits.json",
+      "scenarios": "",
+      "autopilot": "res://src/qa/autopilots/v1_autopilot.gd"
+    }
+  ]
+}

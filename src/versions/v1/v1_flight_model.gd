@@ -1,7 +1,8 @@
 # PROTOTYPE - NOT FOR PRODUCTION
+# v1 (frozen): kept unchanged in behaviour so it can run beside newer versions. Do not tune.
 # Question: can arm-driven bird flight (flap, glide, bank, dive) feel intuitive and enjoyable in VR without sickness?
 # Date: 2026-12-10
-class_name FlightModel
+class_name V1FlightModel
 extends RefCounted
 ## Pure flight model: no engine nodes, so it is unit-testable headless.
 ##

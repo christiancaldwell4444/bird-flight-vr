@@ -6,18 +6,18 @@ extends GdUnitTestSuite
 const DT := 1.0 / 72.0
 
 
-func _model() -> FlightModel:
-	var m := FlightModel.new(Tuning.variant("wings"))
+func _model() -> V1FlightModel:
+	var m := V1FlightModel.new(Tuning.variant("wings"))
 	m.perch(0.0)
 	return m
 
 
-func _run(m: FlightModel, intent: Dictionary, seconds: float) -> void:
+func _run(m: V1FlightModel, intent: Dictionary, seconds: float) -> void:
 	for i in int(seconds / DT):
 		m.step(intent, DT)
 
 
-func _launch(m: FlightModel) -> void:
+func _launch(m: V1FlightModel) -> void:
 	m.step({"spread": 1.0, "flap": 1.0}, DT)
 
 

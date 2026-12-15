@@ -1,7 +1,8 @@
 # PROTOTYPE - NOT FOR PRODUCTION
+# v1 (frozen): kept unchanged in behaviour so it can run beside newer versions. Do not tune.
 # Question: can arm-driven bird flight (flap, glide, bank, dive) feel intuitive and enjoyable in VR without sickness?
 # Date: 2026-12-10
-class_name WingInput
+class_name V1WingInput
 extends RefCounted
 ## Turns head and hand poses (in XROrigin3D space) into a flight intent.
 ##
