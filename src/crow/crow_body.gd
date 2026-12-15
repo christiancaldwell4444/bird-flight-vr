@@ -32,6 +32,7 @@ func _ready() -> void:
 	add_child(model)
 	skeleton = model.find_children("*", "Skeleton3D", true, false)[0]
 	anim = model.find_children("*", "AnimationPlayer", true, false)[0]
+	_use_vertex_colours(model)
 	if anim.has_animation("flap"):
 		anim.get_animation("flap").loop_mode = Animation.LOOP_LINEAR
 	play_pose("glide", 0.0)
@@ -54,6 +55,18 @@ func fit_wingspan(span_m: float) -> void:
 	var w := _mesh("Crow_Body").get_aabb().size.x
 	if w > 0.0:
 		scale = Vector3.ONE * (span_m / w)
+
+
+## Godot's glTF import keeps COLOR_0 but leaves vertex_color_use_as_albedo off,
+## which renders the crow white. The style puts all colour in vertex colours
+## (data/asset_crow.json look), so switch it on for every surface.
+static func _use_vertex_colours(root: Node) -> void:
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (node as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(i) as BaseMaterial3D
+			if mat:
+				mat.vertex_color_use_as_albedo = true
 
 
 func _mesh(mesh_name: String) -> MeshInstance3D:
