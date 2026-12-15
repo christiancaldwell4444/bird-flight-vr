@@ -1,0 +1,136 @@
+{
+  "_doc": "Crow asset spec: the brief for tools/blender/build_crow.py and the limits for tools/blender/asset_lint.py. Blender space, metres: the crow faces -Y, +Z is up, +X is its left. Anatomy is an American crow (Cornell All About Birds: length 40-53 cm, wingspan 85-100 cm, 316-620 g).",
+  "id": "crow",
+  "version": 1,
+  "output": "assets/characters/crow/crow.glb",
+
+  "budget": {
+    "_why": "A player body on Quest 2 (performance floor, ledger C7). Meta guidance for a whole Quest 2 frame is roughly 750k-1M triangles and 80-200 draw calls, so one character at a few thousand triangles and a handful of draw calls leaves the world almost all of it.",
+    "max_triangles": 3000,
+    "max_materials": 1,
+    "max_draw_calls": 3,
+    "max_bones": 16,
+    "max_influences_per_vertex": 4,
+    "textures_allowed": 0
+  },
+
+  "anatomy_limits": {
+    "_why": "Checked on the exported model so a bad edit cannot quietly turn the crow into another bird.",
+    "length_m": [0.40, 0.53],
+    "wingspan_m": [0.85, 1.00],
+    "beak_length_m": [0.040, 0.065],
+    "tail_length_m": [0.14, 0.20],
+    "primary_fingers_per_wing": [5, 6]
+  },
+
+  "identity_features": {
+    "_why": "What makes the silhouette read as a crow rather than a generic bird, each checked by name in the lint.",
+    "all_black": "blue-black feathers, near-black beak and legs; no colour accents",
+    "stout_straight_beak": "thick at the base, only the tip curves down",
+    "nasal_bristles": "feathered wedge covering the top of the beak base",
+    "fingered_primaries": "five splayed primary feathers at each wing tip",
+    "rounded_fan_tail": "tail end is rounded, not wedge-shaped (a wedge tail reads as a raven)",
+    "stout_legs": "black legs, three toes forward, one back"
+  },
+
+  "look": {
+    "_why": "Rules that hold for every style family the art-style thread is weighing: one material, colour from vertex colours (no textures, no UVs), no transparency. Blue-black rather than pure black so form stays readable. Shading is the last, switchable build step.",
+    "material": {"name": "Crow", "roughness": 0.6, "metallic": 0.0},
+    "palette_srgb": {"feather": [0.114, 0.122, 0.180], "keratin": [0.075, 0.078, 0.098]},
+    "shading": {"mode": "smooth_by_angle", "angle_deg": 50, "_modes": "smooth_by_angle | flat"}
+  },
+
+  "body": {
+    "ring_sides": 10,
+    "_rings": "y, half width, half height, z centre. Front (neck) to back (tail base).",
+    "rings": [
+      [-0.080, 0.026, 0.026, 0.040],
+      [-0.060, 0.036, 0.037, 0.026],
+      [-0.030, 0.047, 0.048, 0.010],
+      [ 0.010, 0.051, 0.050, 0.000],
+      [ 0.050, 0.044, 0.041, 0.006],
+      [ 0.085, 0.031, 0.027, 0.014],
+      [ 0.110, 0.018, 0.012, 0.018]
+    ]
+  },
+  "head": {
+    "ring_sides": 10,
+    "rings": [
+      [-0.150, 0.016, 0.017, 0.046],
+      [-0.140, 0.024, 0.026, 0.049],
+      [-0.120, 0.029, 0.032, 0.052],
+      [-0.100, 0.029, 0.031, 0.050],
+      [-0.075, 0.025, 0.026, 0.040]
+    ],
+    "eye": {"pos": [0.0245, -0.127, 0.060], "radius": 0.0045},
+    "nasal_bristles": {"y_start": -0.158, "y_end": -0.140, "half_width": 0.010, "height": 0.006, "z": 0.058}
+  },
+  "beak": {
+    "ring_sides": 6,
+    "rings": [
+      [-0.150, 0.012, 0.0145, 0.044],
+      [-0.170, 0.0085, 0.0105, 0.042],
+      [-0.188, 0.0050, 0.0065, 0.039],
+      [-0.200, 0.0015, 0.0025, 0.034]
+    ]
+  },
+  "wing": {
+    "_stations": "Left wing, rest pose fully spread. x out from the body centre, y leading edge, y trailing edge, camber height, thickness, bone weights.",
+    "stations": [
+      [0.035, -0.020, 0.100, 0.012, 0.012, {"upperarm": 1.0}],
+      [0.085, -0.030, 0.118, 0.012, 0.011, {"upperarm": 1.0}],
+      [0.135, -0.036, 0.126, 0.011, 0.010, {"upperarm": 0.5, "forearm": 0.5}],
+      [0.190, -0.040, 0.130, 0.010, 0.009, {"forearm": 1.0}],
+      [0.245, -0.042, 0.124, 0.009, 0.008, {"forearm": 0.5, "hand": 0.5}],
+      [0.300, -0.032, 0.085, 0.007, 0.007, {"hand": 1.0}],
+      [0.325, -0.018, 0.040, 0.005, 0.006, {"hand": 1.0}]
+    ],
+    "joints_x": {"shoulder": 0.035, "elbow": 0.135, "wrist": 0.245, "tip": 0.44},
+    "dihedral_deg": 4,
+    "_fingers": "Primary feathers, leading to trailing: base point (x, y), sweep back from straight out (deg), length, root width.",
+    "fingers": [
+      [0.318, -0.022, -4, 0.118, 0.024],
+      [0.322, -0.002, 8, 0.130, 0.026],
+      [0.320, 0.020, 20, 0.128, 0.026],
+      [0.312, 0.042, 33, 0.118, 0.025],
+      [0.300, 0.064, 46, 0.104, 0.024]
+    ]
+  },
+  "tail": {
+    "_stations": "y, half width, thickness. Rounded fan: widest near the end, then a rounded cap.",
+    "stations": [
+      [0.090, 0.022, 0.012],
+      [0.140, 0.048, 0.008],
+      [0.200, 0.062, 0.006],
+      [0.235, 0.058, 0.006],
+      [0.252, 0.040, 0.005],
+      [0.260, 0.012, 0.005]
+    ],
+    "z": 0.016,
+    "camber": 0.004
+  },
+  "legs": {
+    "hip": [0.020, 0.025, -0.035],
+    "ankle": [0.022, 0.030, -0.095],
+    "tarsus_half_width": 0.0045,
+    "toes": [[0, 0.035], [-25, 0.030], [25, 0.030], [180, 0.025]],
+    "toe_width": 0.005
+  },
+
+  "poses": {
+    "_doc": "Degrees, as seen in the rest pose, given for the left side and mirrored for the right. Wing bones: [twist, tip up, tip back]. Body bones: [nose up, 0, 0]. Leg: [tuck back, 0, 0].",
+    "glide":  {"frames": [[0, {"upperarm": [0, 4, 0], "forearm": [0, 0, 0], "hand": [0, 0, -3], "leg": [80, 0, 0], "tail": [2, 0, 0]}]]},
+    "dive":   {"frames": [[0, {"upperarm": [0, 8, 32], "forearm": [0, -4, 22], "hand": [0, 0, 22], "leg": [80, 0, 0], "head": [-10, 0, 0]}]]},
+    "flap": {
+      "fps": 24,
+      "loop": true,
+      "frames": [
+        [0, {"upperarm": [0, 38, 0], "forearm": [0, -8, 0], "hand": [0, -10, 10], "leg": [80, 0, 0]}],
+        [4, {"upperarm": [0, -30, 4], "forearm": [0, 8, 0], "hand": [0, 12, 0], "leg": [80, 0, 0]}],
+        [7, {"upperarm": [0, -12, -18], "forearm": [0, 0, 30], "hand": [0, -10, -25], "leg": [80, 0, 0]}],
+        [9, {"upperarm": [0, 38, 0], "forearm": [0, -8, 0], "hand": [0, -10, 10], "leg": [80, 0, 0]}]
+      ]
+    },
+    "perch": {"frames": [[0, {"upperarm": [0, 2, 86], "forearm": [0, 0, -168], "hand": [0, 0, 165], "leg": [0, 0, 0], "spine": [14, 0, 0], "head": [-14, 0, 0], "tail": [-6, 0, 0]}]]}
+  }
+}

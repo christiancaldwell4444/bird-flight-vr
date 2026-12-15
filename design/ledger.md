@@ -29,6 +29,14 @@ Light rigor: core loop and comfort only. Status is **proposed** until Luna ratif
 | C7 | Holds 72 fps on Quest 2 | Meta: consistent frame rate; Quest 2 is the performance floor | OVR Metrics on device (not yet automated) | proposed |
 | C8 | On a perch nothing moves until the player launches | Player stays in control of all motion | lint C8 | proposed |
 
+## Assets
+| ID | Decision | Why (source) | Test | Status |
+|---|---|---|---|---|
+| A1 | Assets are built by script from a spec (`data/asset_<id>.json`) in Blender, exported as glTF binary; the script is the source, no .blend is kept | Reproducible and reviewable: every proportion is a named number; glTF is Godot's recommended 3D format | `tools/asset.sh <id>` build stage | proposed |
+| A2 | Crow at real size (0.46 m long, 0.90 m span, American crow), +Z front, 1 unit = 1 m; the game rescales | Anatomy from Cornell All About Birds; Godot's model front is +Z | asset lint anatomy checks, `tests/test_crow_asset.gd` | proposed |
+| A3 | Crow budget: at most 3,000 triangles, 1 material, 3 draw calls, 16 bones, no textures | Quest 2 is the floor; a player body should cost a sliver of the frame; art-style thread's interim rules (one material, vertex colours) | asset lint budgets, 7 planted defects | proposed |
+| A4 | Final look (palette, flat or smooth shading, outlines) is set by the art-style thread; the build applies it as the last step | Style is still being chosen; nothing upstream depends on it | asset lint colour check | open |
+
 ## Overrides
 | ID | Rule | Change | Why | Re-check |
 |---|---|---|---|---|
