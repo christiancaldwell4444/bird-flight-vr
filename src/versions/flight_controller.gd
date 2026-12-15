@@ -71,6 +71,28 @@ func start_flying(_speed: float) -> void:
 	perched = false
 
 
+## Makes where the player looks now their "forward" (versions whose head
+## steers override this; the default does nothing).
+func recenter(_head: Transform3D) -> void:
+	pass
+
+
+## Flight-instrument values for the shared overlay and session log. Versions
+## add what they know (bank, nose pitch, thrust, brake, glide, wing, neutral
+## head); the overlay shows whichever fields exist. Angles in degrees.
+func debug_state() -> Dictionary:
+	var horiz := Vector2(velocity.x, velocity.z).length()
+	return {
+		"speed": velocity.length(),
+		"vertical_speed": velocity.y,
+		"heading_deg": fposmod(-rad_to_deg(heading), 360.0),
+		"yaw_rate_deg": rad_to_deg(yaw_rate),
+		"path_pitch_deg": rad_to_deg(atan2(velocity.y, horiz)) if velocity.length() > 0.01 else 0.0,
+		"velocity": velocity,
+		"heading": heading,
+	}
+
+
 ## Telemetry fields for the comfort lint and QA checks. Versions may override
 ## with their own exact values; the default derives them from velocity.
 func telemetry(prev_speed: float, dt: float) -> Dictionary:

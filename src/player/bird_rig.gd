@@ -29,6 +29,9 @@ var controller: FlightController
 var cfg: Dictionary
 var course: Course
 var bot_intent: Dictionary = {}
+## QA pose mode: raw head/hand transforms and triggers (PosePuppet.input()).
+## When set it replaces bot_intent, so the version reads poses like in a headset.
+var bot_pose: Dictionary = {}
 
 var origin: XROrigin3D
 var camera: XRCamera3D
@@ -38,6 +41,11 @@ var vignette: Node3D
 var fade_node: Node3D
 var hud: Label3D
 var version_list: VersionList
+var instruments: FlightInstruments
+var recorder: SessionRecorder
+## Where the player's head was when "forward" was last set (rig space).
+var neutral_head := Transform3D(Basis(), Vector3(0, 1.6, 0))
+var altitude := 0.0
 var head_shape: CollisionShape3D
 
 var vignette_radius := 1.0
@@ -63,6 +71,9 @@ func setup(p_mode: String, p_course: Course, p_version: String) -> void:
 	_build_nodes()
 	_use_version(p_version)
 	respawn(true)
+	if mode == "xr" or mode == "desktop":
+		recorder = SessionRecorder.new()
+		recorder.start(mode)
 
 
 func _use_version(id: String) -> void:
@@ -147,15 +158,19 @@ func _build_nodes() -> void:
 	fade_node = FADE_SCENE.instantiate()
 	camera.add_child(fade_node)
 
+	# Instruments and the HUD line sit in the rig's space like a cockpit, never on the head.
+	instruments = FlightInstruments.new()
+	origin.add_child(instruments)
+	instruments.build(camera)
+	instruments.set_neutral(neutral_head)
 	hud = Label3D.new()
-	hud.position = Vector3(0, -0.42, -1.3)
-	hud.rotation_degrees = Vector3(-15, 0, 0)
-	hud.pixel_size = 0.0012
-	hud.font_size = 40
+	hud.position = Vector3(0, 0.72, -2.0)
+	hud.pixel_size = 0.0016
+	hud.font_size = 34
 	hud.outline_size = 8
 	hud.no_depth_test = true
 	hud.modulate = Color(1, 1, 1, 0.85)
-	camera.add_child(hud)
+	instruments.frame.add_child(hud)
 
 	# Version list: in the rig's space (yaw only), ahead and a little low.
 	version_list = VersionList.new()
@@ -184,6 +199,12 @@ func _on_button(button: String, hand: int) -> void:
 		cycle_version(1 if hand < 0 else -1)
 	elif button == "ax_button" and crash_state == "":
 		respawn()
+	elif button == "primary_click":
+		# Left stick click: instruments on/off. Right stick click: forward = where I look.
+		if hand < 0:
+			instruments.visible = not instruments.visible
+		else:
+			recenter()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -193,6 +214,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		cycle_version(1)
 	elif event.is_action_pressed("desk_respawn"):
 		respawn()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_F1:
+			instruments.visible = not instruments.visible
+		elif event.physical_keycode == KEY_C:
+			recenter()
+
+
+## Makes where the player looks now their "forward" (instruments and head steering).
+func recenter() -> void:
+	neutral_head = camera.transform
+	controller.recenter(camera.transform)
+	instruments.set_neutral(neutral_head)
 
 
 func _gather_input(dt: float) -> Dictionary:
@@ -202,7 +235,12 @@ func _gather_input(dt: float) -> Dictionary:
 	}
 	match mode:
 		"bot":
-			input["intent"] = bot_intent
+			if bot_pose.is_empty():
+				input["intent"] = bot_intent
+			else:
+				input = bot_pose.duplicate()
+				# The camera follows the puppet's head, as the headset would.
+				camera.transform = input["head"]
 		"xr":
 			input["tracked"] = left.get_has_tracking_data() and right.get_has_tracking_data()
 			input["lt"] = left.get_float(&"trigger")
@@ -225,6 +263,10 @@ func _physics_process(dt: float) -> void:
 		return
 
 	var input := _gather_input(dt)
+	if controller.perched:
+		# On the perch, forward is wherever the player faces (as the version captures it).
+		neutral_head = camera.transform
+		instruments.set_neutral(neutral_head)
 	var prev_head := camera.global_position
 	var vel := controller.step(input, dt)
 	if not controller.perched:
@@ -247,7 +289,26 @@ func _physics_process(dt: float) -> void:
 
 	_update_comfort(dt)
 	_update_hud()
+	_update_instruments()
 	_record(input.get("intent", {}), tel)
+	if recorder:
+		recorder.log_tick(self, input, dt)
+
+
+func _update_instruments() -> void:
+	if not instruments.visible:
+		return
+	var from := camera.global_position
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3(0, -3000, 0), collision_mask, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	altitude = from.y - (hit["position"] as Vector3).y if hit else from.y
+	instruments.refresh(controller.debug_state(), camera.transform, altitude, controller.heading)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if recorder:
+			recorder.close()
 
 
 func _begin_crash() -> void:
@@ -315,6 +376,7 @@ func _record(intent: Dictionary = {}, tel: Dictionary = {}) -> void:
 	if not recording:
 		return
 	var e := global_basis.get_euler()
+	var dbg := controller.debug_state()
 	var yaw_acc := (controller.yaw_rate - _last_yaw_rate) / get_physics_process_delta_time()
 	_last_yaw_rate = controller.yaw_rate
 	telemetry.append({
@@ -339,4 +401,8 @@ func _record(intent: Dictionary = {}, tel: Dictionary = {}) -> void:
 		"spread": float(intent.get("spread", -1.0)),
 		"bank": float(intent.get("bank", intent.get("arm", 0.0))),
 		"pitch_in": float(intent.get("pitch", 0.0)),
+		"bank_deg": float(dbg.get("bank_deg", 0.0)),
+		"nose_pitch_deg": float(dbg.get("nose_pitch_deg", 0.0)),
+		"bank_target_deg": float(dbg.get("bank_target_deg", 0.0)),
+		"rudder_deg_s": float(dbg.get("rudder_deg_s", 0.0)),
 	})
