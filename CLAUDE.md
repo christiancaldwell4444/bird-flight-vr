@@ -10,7 +10,9 @@ Read this section first; the template text below it is the general framework.
 - Anything Luna approves after play goes in the brief's Keep list with its pinned values and becomes a regression check.
 - QA, one command (Windows): `powershell -ExecutionPolicy Bypass -File tools/qa.ps1` → `qa-out/report.md`, `qa-out/stages.txt`, `qa-out/shots/*.png` (check shots against `design/qa-shots-checklist.md`). Exit codes are not trusted; the script checks fresh result files. The report has one section per version.
 - Build: `tools/build.ps1` → `builds/windows/BirdFlight.exe` (PC VR via Link/Air Link) and `builds/quest/BirdFlight.apk`.
-- Desktop look without a headset: `godot --path . --xr-mode off`. V next version, R respawn. v1: A/D bank, W dive, S climb, Space flap, Shift tuck. v2: A/D arm turn, Q/E head turn, W/S nose down/up, Space right trigger, Shift left trigger, 1/2/3 spread.
+- Desktop look without a headset: `godot --path . --xr-mode off`. V next version, R respawn. v1: A/D bank, W dive, S climb, Space flap, Shift tuck. v2: A/D arm turn, Q/E head turn, W/S nose down/up, Space right trigger, Shift left trigger, 1/2/3 spread. v3: A/D arm roll, W/S head pitch, Q/E head yaw, Space thrust, Shift glide, 1/2/3 spread. All: F1 instruments, C recentre (headset: left / right stick click).
+- QA for the current version goes through the real pose reading with simulated bodies (`src/qa/pose_puppet.gd`) and is measured against `data/<id>/control_spec.json` by `src/qa/control_harness.gd`; planted defects (`src/qa/canaries/`) must stay caught. Never feed the current version ready-made intents in QA.
+- Play sessions are logged to `user://sessions/` (PC and Quest). `tools/pull-sessions.ps1 -Scan` collects them into `sessions/` (gitignored, Luna's motion data: never commit) and writes `sessions/scan.md`, which the QA report includes.
 - Deploy to the Quest: `Play-on-Quest.bat` (rebuilds if stale, installs over USB, launches). PC VR: `Play-on-PC-VR.bat`.
 
 # Claude Code Game Studios -- Game Studio Agent Architecture

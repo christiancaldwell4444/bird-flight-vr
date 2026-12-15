@@ -43,11 +43,15 @@ From ring 3 the canyon walls and pillars punish a sloppy line; ring 10 threads a
 - [x] Comfort layer: yaw-only rig, rate limits, vignette in turns and speed changes, beak, fade on crash, still perch
 - [x] Desktop keyboard fallback (for QA and quick looks)
 - [x] Version list in game: current iteration plus the previous two (v1 A, v1 B, v2)
+- [x] v3 "RC bird" flight: arm tilt rolls, turning from bank; the head slowly points the nose and adds a little yaw; thrust forward and 30 degrees up; glide, grip and hover as v2 (default version; v1 and v2 kept)
+- [x] Flight instruments for every version (cockpit-fixed): speed, altitude, vertical speed, heading, thrust, air brake, glide, wings, bank, nose, attitude, horizon, nose/look/flight-path markers, forward ring and recentre
+- [x] QA with simulated bodies through the real pose reading, a written control spec, planted-defect canaries; play sessions logged locally for a scan
 - [x] v2 air-grip flight: trigger thrust and glide, arm-spread grip and hover, blended arm and head steering with a rate kick, fast dives, swoops that climb
 
 ## Keep
 - Arms outstretched: the soaring, gliding sensation of wings (playtest 1).
 - The beak as a fixed reference; now black, towards a crow (playtest 1).
+- Arms down by the sides, head forward = a still hover that never turns (playtest 2).
 
 ## Avoid
 - Flapping the arms to fly: tiring, little space, the main source of queasiness (playtest 1).
@@ -60,7 +64,7 @@ From ring 3 the canyon walls and pillars punish a sloppy line; ring 10 threads a
 
 ## Build order
 1. Fly the course with variant A and B, comfort lint passing (this build).
-2. Tune feel from Luna's play (feel sweeps, workflow 4). Iteration 2 (v2) done from playtest 1; playtest 2 next.
+2. Tune feel from Luna's play (feel sweeps, workflow 4). Iteration 2 (v2) done from playtest 1; iteration 3 (v3, RC bird) from playtest 2; playtest 3 next. Later, more bird-like: stall and speed-dependent control authority.
 3. Visible wings and body (rung 2): a modelled crow, Blender asset workflow in its own thread; then sound.
 4. After the grey-box settles: back to planning, a full project interview for the whole game's vision.
 
