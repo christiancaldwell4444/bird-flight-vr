@@ -42,7 +42,7 @@ static func normalize_intent(it: Dictionary) -> Dictionary:
 		"spread": float(it.get("spread", 0.5)), "arm": float(it.get("arm", 0.0)),
 		"head": float(it.get("head", 0.0)), "pitch": float(it.get("pitch", 0.0)),
 		"lt": float(it.get("lt", 0.0)), "rt": float(it.get("rt", 0.0)),
-		"look": (look as Vector3).normalized(),
+		"look": (look as Vector3).normalized(), "rest": float(it.get("rest", 0.0)),
 	}
 
 
@@ -54,9 +54,11 @@ func step(input: Dictionary, dt: float) -> Vector3:
 		# Hands lost: glide straight on, no thrust.
 		it = normalize_intent({"lt": 1.0})
 	else:
+		if model.perched:
+			reader.capture_neutral(input["head"])
 		it = reader.read(input["head"], input["left"], input["right"], float(input["lt"]), float(input["rt"]))
 	var turn := steering.update(it["arm"], it["head"], dt)
-	model.step(turn, it["pitch"], it["spread"], it["lt"], it["rt"], it["look"], dt)
+	model.step(turn, it["pitch"], it["spread"], it["lt"], it["rt"], it["look"], dt, it["rest"])
 	_sync()
 	return velocity
 

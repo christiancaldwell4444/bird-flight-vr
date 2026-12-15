@@ -35,23 +35,46 @@ func _run() -> void:
 			continue
 		var file := Tuning.read(e["scenarios"])
 		var limits := VersionRegistry.limits(e)
+		var pose_mode: bool = e.get("qa_input", "intent") == "pose"
+		var seeds: Array = file.get("seeds", [1]) if pose_mode else [1]
 		var results: Array = []
+		var relations: Array = []
+		var by_seed := {}
+		for sd in seeds:
+			by_seed[sd] = []
 		for s in file["scenarios"]:
 			if only != "" and s["name"] != only:
 				continue
-			expected += 1
-			var res: Dictionary = await _play(e, s, limits)
-			results.append(res)
-			run += 1
-			print("[QA] %s/%s: %s" % [e["id"], s["name"], "PASS" if res["pass"] else "FAIL"])
-		var relations := _relations(file.get("relations", []), results)
+			var runs: Array = []
+			for sd in seeds:
+				expected += 1
+				var res: Dictionary = await _play(e, s, limits, int(sd), pose_mode)
+				runs.append(res)
+				by_seed[sd].append(res)
+				run += 1
+				print("[QA] %s/%s seed %d: %s" % [e["id"], s["name"], sd, "PASS" if res["pass"] else "FAIL"])
+			results.append(_aggregate(runs, seeds))
+		for sd in seeds:
+			for rel in _relations(file.get("relations", []), by_seed[sd]):
+				rel["seed"] = sd
+				relations.append(rel)
 		var ok := true
 		for r in results:
 			ok = ok and r["pass"]
 		for r in relations:
 			ok = ok and r["pass"]
+		var controls := {}
+		if e.get("control_spec", "") != "" and only == "":
+			var harness := ControlHarness.new(e, Tuning.read(e["control_spec"]))
+			controls = harness.run()
+			controls["canaries"] = harness.canaries(1)
+			for cn in controls["canaries"]:
+				ok = ok and cn["caught"]
+			ok = ok and controls["pass"]
+			print("[QA] %s control spec: %s" % [e["id"], "PASS" if controls["pass"] else "FAIL"])
 		all_ok = all_ok and ok
-		versions.append({"id": e["id"], "label": e["label"], "pass": ok, "results": results, "relations": relations})
+		versions.append({"id": e["id"], "label": e["label"], "pass": ok, "results": results, "relations": relations,
+			"seeds": seeds, "pose_mode": pose_mode, "controls": controls})
 	var summary := {
 		"run_id": int(Time.get_unix_time_from_system()),
 		"engine": Engine.get_version_info()["string"],
@@ -68,6 +91,37 @@ func _run() -> void:
 	get_tree().quit(0 if summary["pass"] else 1)
 
 
+## One result per scenario across seeds: passes only if every seed passed;
+## windows become [min, max] over seeds.
+func _aggregate(runs: Array, seeds: Array) -> Dictionary:
+	if runs.size() == 1:
+		var r: Dictionary = runs[0]
+		var w := {}
+		for k in r["windows"]:
+			w[k] = [r["windows"][k], r["windows"][k]]
+		r["window_range"] = w
+		r["seed_fail"] = [] if r["pass"] else [seeds[0]]
+		return r
+	var agg: Dictionary = runs[0].duplicate(true)
+	agg["window_range"] = {}
+	agg["seed_fail"] = []
+	for k in runs[0]["windows"]:
+		var vals: Array = runs.map(func(r): return float(r["windows"][k]))
+		agg["window_range"][k] = [vals.min(), vals.max()]
+	for i in runs.size():
+		var r: Dictionary = runs[i]
+		if not r["pass"]:
+			agg["pass"] = false
+			agg["seed_fail"].append(seeds[i])
+			# Show the failing seed's checks and comfort.
+			if agg["seed_fail"].size() == 1:
+				agg["checks"] = r["checks"]
+				agg["comfort"] = r["comfort"]
+	# Worst comfort values across seeds for the summary table.
+	agg["comfort_runs"] = runs.map(func(r): return r["comfort"])
+	return agg
+
+
 func _arg(key: String) -> String:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with(key + "="):
@@ -75,21 +129,37 @@ func _arg(key: String) -> String:
 	return ""
 
 
-const STEP_KEYS := ["dur", "flap_every", "autopilot"]
+const STEP_KEYS := ["dur", "flap_every", "autopilot", "version"]
 
 
-func _play(e: Dictionary, s: Dictionary, limits: Dictionary) -> Dictionary:
+func _play(e: Dictionary, s: Dictionary, limits: Dictionary, sd: int = 1, pose_mode: bool = false) -> Dictionary:
 	Main.boot_mode = "bot"
 	Main.boot_version = e["id"]
 	var main: Main = MAIN.instantiate()
 	add_child(main)
 	await get_tree().physics_frame
 	var bird: BirdRig = main.bird
+	var puppet: PosePuppet = PosePuppet.new(sd) if pose_mode else null
+	var pt := 0.0
+	if pose_mode:
+		# Each body stands 1 m off the tracking origin, facing its own way.
+		ControlHarness.place_puppet(puppet, sd)
+		# Perch first like a player: spread the arms once (span calibration),
+		# then stand facing forward (the version captures the neutral head).
+		if s.has("start"):
+			var st0: Dictionary = s["start"]
+			bird.place(Course.vec(st0["pos"]), deg_to_rad(float(st0["heading_deg"])))
+		else:
+			bird.respawn(true)
+		for i in int(1.0 / dt):
+			var cal := {"arms": "out", "spread": 1.0} if pt < 0.4 else {"arms": "down"}
+			bird.bot_pose = puppet.input(cal, pt)
+			await get_tree().physics_frame
+			pt += dt
 	if s.has("start"):
 		var st: Dictionary = s["start"]
-		bird.global_position = Course.vec(st["pos"]) - Vector3(0, 1.6, 0)
-		bird.controller.perch(deg_to_rad(float(st["heading_deg"])))
-		bird.global_basis = Basis(Vector3.UP, bird.controller.heading)
+		if not pose_mode:
+			bird.place(Course.vec(st["pos"]), deg_to_rad(float(st["heading_deg"])))
 		if st.has("speed"):
 			bird.controller.start_flying(float(st["speed"]))
 	bird.recording = true
@@ -103,8 +173,25 @@ func _play(e: Dictionary, s: Dictionary, limits: Dictionary) -> Dictionary:
 		var every := float(step.get("flap_every", 0.0))
 		var since_flap := 1e9
 		var end_t := t + dur
+		if step.has("version") and step["version"] != bird.version_id:
+			bird.switch_version(step["version"])
 		while t < end_t:
 			var intent: Dictionary
+			if pose_mode:
+				var pose := {}
+				if step.get("autopilot", false):
+					if main.course.finished():
+						break
+					pose = pilot.pose(bird, main.course, dt)
+				else:
+					for k in step:
+						if not (k in STEP_KEYS):
+							pose[k] = step[k]
+				bird.bot_pose = puppet.input(pose, pt)
+				pt += dt
+				await get_tree().physics_frame
+				t += dt
+				continue
 			if step.get("autopilot", false):
 				if main.course.finished():
 					break
@@ -136,7 +223,7 @@ func _play(e: Dictionary, s: Dictionary, limits: Dictionary) -> Dictionary:
 	var ok: bool = lint["pass"]
 	for k in checks:
 		ok = ok and checks[k]["pass"]
-	_write_csv("%s.%s" % [e["id"], s["name"]], rows)
+	_write_csv("%s.%s%s" % [e["id"], s["name"], (".seed%d" % sd) if pose_mode else ""], rows)
 	main.queue_free()
 	await get_tree().process_frame
 	return {"name": s["name"], "tests": s.get("tests", ""), "pass": ok, "checks": checks,
@@ -145,7 +232,9 @@ func _play(e: Dictionary, s: Dictionary, limits: Dictionary) -> Dictionary:
 
 ## A measured value over rows whose time since the scenario start lies in
 ## [from, to]. Metrics: climb_rate, speed_start, speed_end, speed_max,
-## speed_ratio (end / start), descent_max, yaw_rate_peak_deg, height_change_abs.
+## speed_ratio (end / start), descent_max, yaw_rate_peak_deg, height_change_abs,
+## drift_horizontal (m), heading_change_deg (net), time_to_heading_180 (s),
+## turn_radius (m, mean speed / mean yaw rate).
 func _window_metric(rows: Array, w: Dictionary) -> float:
 	if rows.is_empty():
 		return NAN
@@ -172,8 +261,30 @@ func _window_metric(rows: Array, w: Dictionary) -> float:
 			return sel.map(func(r): return absf(r["yaw_rate_deg"])).max()
 		"height_change_abs":
 			return sel.map(func(r): return absf(r["y"] - a["y"])).max()
+		"drift_horizontal":
+			return sel.map(func(r): return Vector2(r["x"] - a["x"], r["z"] - a["z"]).length()).max()
+		"heading_change_deg":
+			return absf(_unwrapped_heading(sel))
+		"time_to_heading_180":
+			var total := 0.0
+			for i in range(1, sel.size()):
+				total += wrapf(sel[i]["heading_deg"] - sel[i - 1]["heading_deg"], -180.0, 180.0)
+				if absf(total) >= 180.0:
+					return sel[i]["t"] - a["t"]
+			return INF
+		"turn_radius":
+			var sp: float = sel.map(func(r): return r["speed"]).reduce(func(x, y): return x + y, 0.0) / sel.size()
+			var yr: float = sel.map(func(r): return absf(r["yaw_rate_deg"])).reduce(func(x, y): return x + y, 0.0) / sel.size()
+			return sp / deg_to_rad(yr) if yr > 0.01 else INF
 	push_error("unknown window metric %s" % w["metric"])
 	return NAN
+
+
+func _unwrapped_heading(sel: Array) -> float:
+	var total := 0.0
+	for i in range(1, sel.size()):
+		total += wrapf(sel[i]["heading_deg"] - sel[i - 1]["heading_deg"], -180.0, 180.0)
+	return total
 
 
 ## Ratios between windows of different scenarios of one version.
@@ -210,6 +321,28 @@ func _expect(e: Dictionary, rows: Array) -> Dictionary:
 				first = r["t"] - rows[0]["t"]
 				break
 		out["launched_within_s"] = _check(first >= 0.0 and first <= float(e["launched_within_s"]), first, e["launched_within_s"])
+	if e.has("launch_towards_gaze_deg"):
+		# Movement over the second after launch against where the player looked.
+		var off := 180.0
+		for i in rows.size() - 72:
+			if rows[i]["perched"] == 0:
+				var a: Dictionary = rows[i]
+				var b: Dictionary = rows[i + 72]
+				var go := rad_to_deg(Course.heading_to(Vector3(a["x"], 0, a["z"]), Vector3(b["x"], 0, b["z"])))
+				off = absf(wrapf(go - float(a["gaze_deg"]), -180.0, 180.0))
+				break
+		out["launch_towards_gaze_deg"] = _check(off <= float(e["launch_towards_gaze_deg"]), snappedf(off, 0.1), e["launch_towards_gaze_deg"])
+	if e.get("continuous", false):
+		# Between ticks: no jump in place, speed or heading.
+		var worst := 0.0
+		for i in range(1, rows.size()):
+			var a: Dictionary = rows[i - 1]
+			var b: Dictionary = rows[i]
+			var moved := Vector3(b["x"] - a["x"], b["y"] - a["y"], b["z"] - a["z"]).length()
+			worst = maxf(worst, absf(moved - b["speed"] * dt))
+			worst = maxf(worst, absf(b["speed"] - a["speed"]))
+			worst = maxf(worst, absf(wrapf(b["heading_deg"] - a["heading_deg"], -180.0, 180.0)))
+		out["continuous"] = _check(worst <= 1.0, snappedf(worst, 0.01), "<= 1 (m, m/s, deg) per tick")
 	if e.has("speed_range"):
 		var lo := INF
 		var hi := -INF
@@ -298,14 +431,66 @@ func _write_report(summary: Dictionary) -> void:
 	var lines := PackedStringArray()
 	lines.append("# QA report: bird flight grey-box")
 	lines.append("")
-	lines.append("Run %d on Godot %s. Scenarios run: %d of %d. Overall: **%s**." % [
+	lines.append("Run %d on Godot %s. Scenario runs: %d of %d. Overall: **%s**." % [
 		summary["run_id"], summary["engine"], summary["scenarios_run"], summary["scenarios_expected"],
 		"PASS" if summary["pass"] else "FAIL"])
+	lines.append("")
+	lines.append("**What this run verified**")
+	lines.append("")
+	lines.append("- The current version's controls, measured one input at a time through the same pose-reading code a headset uses (simulated body with uneven hands, body turned off-centre, tracking jitter, head sway; 5 different bodies), against the written control spec.")
+	lines.append("- That the control checks catch real mistakes: deliberately broken copies of the controls (\"canaries\") must each fail.")
+	lines.append("- Pilot tasks flown with body poses (hover, stop, straight flight, 180 turn, climbs, dive and pull-out, swoop, crash, the ring course) on every simulated body, each within the comfort limits.")
+	lines.append("- The older versions' own scenarios, unchanged, as regression checks.")
+	lines.append("")
+	lines.append("**What it cannot tell you**")
+	lines.append("")
+	lines.append("- How it feels: whether the numbers match what your body expects. The control table below is written so you can tick it off against what you felt.")
+	lines.append("- Real comfort for a real player, and frame rate on the headset.")
+	lines.append("- Whether a real body moves like the simulated one (the session recorder and scan, when present, close part of that gap).")
 	for v in summary["versions"]:
 		lines.append("")
 		lines.append("## %s (%s): %s" % [v["id"], v["label"], "PASS" if v["pass"] else "FAIL"])
+		var ctl: Dictionary = v.get("controls", {})
+		if not ctl.is_empty():
+			lines.append("")
+			lines.append("### Controls, measured (%s simulated bodies; values are the middle one)" % str(ctl["seeds"].size()))
+			lines.append("")
+			lines.append("| You do | The bird does |")
+			lines.append("|---|---|")
+			for row in ctl["table"]:
+				lines.append("| %s | %s |" % [row["plain"], row["result"]])
+			var failed: Array = ctl["checks"].filter(func(c): return not c["pass"])
+			lines.append("")
+			lines.append("Control checks: %d, failed: %d.%s" % [ctl["checks"].size(), failed.size(), "" if failed.is_empty() else " Failed:"])
+			for c in failed.slice(0, 40):
+				lines.append("- %s: got %s, want %s" % [c["name"], str(c["value"]), str(c["want"])])
+			lines.append("")
+			lines.append("Key measurements (worst body):")
+			lines.append("")
+			for grp in ["harmony", "thrust geometry", "facing", "energy", "glide", "switch", "neutral hover", "neutral stop", "neutral cruise heading", "jitter", "continuity"]:
+				var cs: Array = ctl["checks"].filter(func(c): return c["group"] == grp)
+				var names := {}
+				for c in cs:
+					names[c["name"]] = true
+				for nm in names:
+					var vals: Array = cs.filter(func(c): return c["name"] == nm)
+					var allok: bool = vals.all(func(c): return c["pass"])
+					var shown: Array = vals.map(func(c): return str(c["value"]))
+					if shown.size() > 5:
+						var nums: Array = vals.map(func(c): return float(c["value"]))
+						shown = ["%s to %s" % [str(nums.min()), str(nums.max())]]
+					lines.append("- %s: %s (want %s) %s" % [nm, ", ".join(PackedStringArray(shown)), str(vals[0]["want"]), "PASS" if allok else "FAIL"])
+			lines.append("")
+			lines.append("### Canaries (each planted defect must be caught)")
+			lines.append("")
+			lines.append("| Planted defect | Should be caught by | Caught | Evidence |")
+			lines.append("|---|---|---|---|")
+			for cn in ctl["canaries"]:
+				lines.append("| %s | %s | %s | %s |" % [cn["plain"], cn["caught_by"], "yes" if cn["caught"] else "**NO**", "; ".join(PackedStringArray(cn["evidence"].slice(0, 2)))])
 		lines.append("")
-		lines.append("| Scenario | What it tests | Result | Measured | Failed checks |")
+		lines.append("### %s" % ("Pilot tasks (every simulated body)" if v["pose_mode"] else "Scenarios (frozen regression set)"))
+		lines.append("")
+		lines.append("| Task | What it tests | Result | Measured (min-max over bodies) | Failed checks |")
 		lines.append("|---|---|---|---|---|")
 		for r in v["results"]:
 			var failed := PackedStringArray()
@@ -316,17 +501,28 @@ func _write_report(summary: Dictionary) -> void:
 				var rule: Dictionary = r["comfort"]["rules"][k]
 				if not rule["pass"]:
 					failed.append("%s (got %s, limit %s)" % [k, str(rule["value"]), str(rule["limit"])])
+			if r["seed_fail"].size() > 0 and v["pose_mode"]:
+				failed.append("failing bodies: %s" % str(r["seed_fail"]))
 			var measured := PackedStringArray()
-			for k in r["windows"]:
-				measured.append("%s %.2f" % [k, r["windows"][k]])
+			for k in r["window_range"]:
+				var rg: Array = r["window_range"][k]
+				measured.append("%s %.2f" % [k, rg[0]] if is_equal_approx(rg[0], rg[1]) else "%s %.2f-%.2f" % [k, rg[0], rg[1]])
 			lines.append("| %s | %s | %s | %s | %s |" % [r["name"], r["tests"], "PASS" if r["pass"] else "FAIL",
 				", ".join(measured) if measured.size() > 0 else "-", ", ".join(failed) if failed.size() > 0 else "none"])
 		if v["relations"].size() > 0:
 			lines.append("")
 			lines.append("| Relation | What it tests | Ratio | Wanted | Result |")
 			lines.append("|---|---|---|---|---|")
+			var seen := {}
 			for rel in v["relations"]:
-				lines.append("| %s | %s | %s | %s | %s |" % [rel["name"], rel["tests"], str(rel["value"]), str(rel["want"]), "PASS" if rel["pass"] else "FAIL"])
+				# One line per relation: the worst body if any failed, else the range.
+				var all_r: Array = v["relations"].filter(func(x): return x["name"] == rel["name"])
+				if seen.has(rel["name"]):
+					continue
+				seen[rel["name"]] = true
+				var vals: Array = all_r.map(func(x): return float(x["value"]))
+				var okr: bool = all_r.all(func(x): return x["pass"])
+				lines.append("| %s | %s | %s | %s | %s |" % [rel["name"], rel["tests"], ("%.2f" % vals.min()) if vals.min() == vals.max() else "%.2f-%.2f" % [vals.min(), vals.max()], str(rel["want"]), "PASS" if okr else "FAIL"])
 		lines.append("")
 		lines.append("Comfort, worst value per rule across this version's runs:")
 		lines.append("")
@@ -334,15 +530,22 @@ func _write_report(summary: Dictionary) -> void:
 		lines.append("|---|---|---|---|")
 		var worst := {}
 		for r in v["results"]:
-			for k in r["comfort"]["rules"]:
-				var rule: Dictionary = r["comfort"]["rules"][k]
-				if not worst.has(k) or (not rule["pass"]) or absf(rule["value"]) > absf(worst[k]["value"]):
-					if not worst.has(k) or worst[k]["pass"]:
-						worst[k] = rule
+			for cm in r.get("comfort_runs", [r["comfort"]]):
+				for k in cm["rules"]:
+					var rule: Dictionary = cm["rules"][k]
+					if not worst.has(k) or (not rule["pass"]) or absf(rule["value"]) > absf(worst[k]["value"]):
+						if not worst.has(k) or worst[k]["pass"]:
+							worst[k] = rule
 		for k in worst:
 			lines.append("| %s | %s | %s | %s |" % [k, str(worst[k]["value"]), str(worst[k]["limit"]), worst[k]["note"]])
+	var scan := "res://sessions/scan.md"
 	lines.append("")
-	lines.append("Not covered by this report: frame rate on the headset, how the motion feels, and comfort for real players. Those need a play session.")
+	lines.append("## From your last play sessions")
+	lines.append("")
+	if FileAccess.file_exists(scan):
+		lines.append(FileAccess.get_file_as_string(scan))
+	else:
+		lines.append("No session scan yet. The session recorder is new in this build: sessions are written from the next play, then tools/pull-sessions.ps1 and tools/session-scan.ps1 read them.")
 	var f := FileAccess.open(OUT + "/report.md", FileAccess.WRITE)
 	f.store_string("\n".join(lines))
 	f.close()

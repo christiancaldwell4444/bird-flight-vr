@@ -1,0 +1,617 @@
+{
+  "_note": "How v4-B's controls should behave: what QA measures against (src/qa/control_harness.gd; the step fields are explained in data/v3/control_spec.json). From Luna's direction (2026-12-15, after playtest 3): rolling only banks; the bank curves the path in proportion to the lift the airspeed gives; the nose follows the path. turn_formula_tolerance compares the steady turn rate with a real level turn, g * tan(bank) / speed. roll_order: bank, then path, then nose. path_turn_deg = turn rate of the velocity, slip_deg = sideslip. facing = the player standing any way round in the room.",
+  "trims": {
+    "_note": "As v3; B and C glide by default, so their cruise needs no trigger. stall = level at a standstill (C only).",
+    "hover": {
+      "pose": {
+        "arms": "out",
+        "spread": 1.0
+      },
+      "speed": 0
+    },
+    "rest": {
+      "pose": {
+        "arms": "down"
+      },
+      "speed": 0
+    },
+    "cruise": {
+      "pose": {
+        "arms": "out",
+        "spread": 1.0
+      },
+      "speed": 15
+    },
+    "fast": {
+      "pose": {
+        "arms": "out",
+        "spread": 1.0
+      },
+      "speed": 40
+    },
+    "powered": {
+      "pose": {
+        "arms": "out",
+        "spread": 0.5,
+        "rt": 1.0
+      },
+      "speed": 15,
+      "settle": 6.0
+    },
+    "slow": {
+      "pose": {
+        "arms": "out",
+        "spread": 1.0
+      },
+      "speed": 5,
+      "settle": 1.0
+    }
+  },
+  "return_s": 4.0,
+  "return_tolerance": {
+    "bank_deg": 1.0,
+    "nose_pitch_deg": 1.5,
+    "yaw_rate_deg": 0.5
+  },
+  "steps": [
+    {
+      "name": "arm_20_cruise",
+      "plain": "Tilt your arms 20 degrees (left hand up), cruising at 15 m/s",
+      "trim": "cruise",
+      "input": {
+        "arm_deg": 20
+      },
+      "dur": 2.5,
+      "mirror": true,
+      "monotonic": [
+        0.25,
+        0.5,
+        0.75,
+        1.0
+      ],
+      "primary": "bank_deg",
+      "expect": {
+        "bank_deg": {
+          "steady": [
+            27,
+            33
+          ],
+          "t63_max": 0.2,
+          "overshoot_max": 0.05
+        },
+        "path_turn_deg": {
+          "steady": [
+            18,
+            26
+          ]
+        },
+        "yaw_rate_deg": {
+          "steady": [
+            18,
+            26
+          ]
+        },
+        "slip_deg": {
+          "max_abs": 10
+        },
+        "nose_pitch_deg": "none",
+        "climb": {
+          "steady": [
+            -0.4,
+            0.3
+          ]
+        }
+      },
+      "turn_formula_tolerance": 0.15,
+      "roll_order": {
+        "early_s": 0.15,
+        "early_yaw_max_deg": 1.0
+      }
+    },
+    {
+      "name": "arm_27_cruise",
+      "plain": "Tilt your arms 27 degrees, cruising",
+      "trim": "cruise",
+      "input": {
+        "arm_deg": 27.5
+      },
+      "dur": 2.5,
+      "primary": "bank_deg",
+      "expect": {
+        "bank_deg": {
+          "steady": [
+            42,
+            48
+          ],
+          "t63_max": 0.2,
+          "overshoot_max": 0.05
+        },
+        "yaw_rate_deg": {
+          "steady": [
+            31,
+            43
+          ]
+        },
+        "nose_pitch_deg": "none",
+        "climb": {
+          "steady": [
+            -2.0,
+            0.0
+          ]
+        },
+        "slip_deg": {
+          "max_abs": 10
+        }
+      },
+      "turn_formula_tolerance": 0.15
+    },
+    {
+      "name": "arm_20_fast",
+      "plain": "Tilt your arms 20 degrees at 40 m/s",
+      "trim": "fast",
+      "input": {
+        "arm_deg": 20
+      },
+      "dur": 2.5,
+      "primary": "bank_deg",
+      "expect": {
+        "bank_deg": {
+          "steady": [
+            27,
+            33
+          ],
+          "t63_max": 0.2
+        },
+        "yaw_rate_deg": {
+          "steady": [
+            6,
+            11
+          ]
+        },
+        "nose_pitch_deg": "none",
+        "slip_deg": {
+          "max_abs": 10
+        }
+      },
+      "turn_formula_tolerance": 0.15
+    },
+    {
+      "name": "arm_27_fast",
+      "plain": "Tilt your arms 27 degrees at 40 m/s",
+      "trim": "fast",
+      "input": {
+        "arm_deg": 27.5
+      },
+      "dur": 2.5,
+      "primary": "bank_deg",
+      "expect": {
+        "bank_deg": {
+          "steady": [
+            42,
+            48
+          ],
+          "t63_max": 0.2
+        },
+        "yaw_rate_deg": {
+          "steady": [
+            12,
+            18
+          ]
+        },
+        "nose_pitch_deg": "none",
+        "slip_deg": {
+          "max_abs": 10
+        }
+      },
+      "turn_formula_tolerance": 0.15
+    },
+    {
+      "name": "arm_20_slow",
+      "plain": "Tilt your arms 20 degrees at 5 m/s (too slow for much lift)",
+      "trim": "slow",
+      "input": {
+        "arm_deg": 20
+      },
+      "dur": 1.5,
+      "primary": "bank_deg",
+      "expect": {
+        "bank_deg": {
+          "steady": [
+            27,
+            33
+          ],
+          "t63_max": 0.2
+        },
+        "yaw_rate_deg": {
+          "steady": [
+            1,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "arm_20_hover",
+      "plain": "Tilt your arms 20 degrees while hovering (arms wide)",
+      "trim": "hover",
+      "input": {
+        "arm_deg": 20
+      },
+      "dur": 2.5,
+      "primary": "bank_deg",
+      "expect": {
+        "bank_deg": {
+          "steady": [
+            27,
+            33
+          ],
+          "t63_max": 0.2
+        },
+        "yaw_rate_deg": "none",
+        "nose_pitch_deg": "none",
+        "speed": "none",
+        "path_turn_deg": "none"
+      }
+    },
+    {
+      "name": "arm_20_rest",
+      "plain": "Tilt your hands with arms down by your sides",
+      "trim": "rest",
+      "input": {
+        "arm_deg": 20,
+        "arms": "down"
+      },
+      "dur": 2.5,
+      "primary": "bank_deg",
+      "expect": {
+        "bank_deg": "none",
+        "yaw_rate_deg": "none",
+        "nose_pitch_deg": "none",
+        "speed": "none"
+      }
+    },
+    {
+      "name": "head_up_30",
+      "plain": "Look up 30 degrees, flying with the right trigger held",
+      "trim": "powered",
+      "input": {
+        "head_pitch_deg": 30
+      },
+      "dur": 5.0,
+      "monotonic": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "primary": "nose_pitch_deg",
+      "expect": {
+        "nose_pitch_deg": {
+          "steady": [
+            24,
+            32
+          ],
+          "t63_min": 0.7,
+          "t63_max": 1.4,
+          "overshoot_max": 0.05
+        },
+        "climb": {
+          "steady": [
+            1.0,
+            20.0
+          ]
+        },
+        "bank_deg": "none",
+        "yaw_rate_deg": "none"
+      }
+    },
+    {
+      "name": "head_down_30",
+      "plain": "Look down 30 degrees, cruising",
+      "trim": "cruise",
+      "input": {
+        "head_pitch_deg": -30
+      },
+      "dur": 5.0,
+      "primary": "nose_pitch_deg",
+      "expect": {
+        "nose_pitch_deg": {
+          "steady": [
+            -32,
+            -24
+          ],
+          "t63_min": 0.7,
+          "t63_max": 1.4
+        },
+        "climb": {
+          "steady": [
+            -40.0,
+            -1.0
+          ]
+        },
+        "speed": {
+          "steady": [
+            1.0,
+            40.0
+          ]
+        },
+        "bank_deg": "none",
+        "yaw_rate_deg": "none"
+      }
+    },
+    {
+      "name": "head_down_rest",
+      "plain": "Look down with arms down by your sides (free look)",
+      "trim": "rest",
+      "input": {
+        "head_pitch_deg": -30,
+        "arms": "down"
+      },
+      "dur": 4.0,
+      "primary": "nose_pitch_deg",
+      "expect": {
+        "nose_pitch_deg": "none",
+        "speed": "none",
+        "yaw_rate_deg": "none"
+      }
+    },
+    {
+      "name": "head_left_30",
+      "plain": "Turn your head 30 degrees left, cruising",
+      "trim": "cruise",
+      "input": {
+        "head_yaw_deg": 30
+      },
+      "dur": 4.0,
+      "mirror": true,
+      "monotonic": [
+        0.5,
+        0.75,
+        1.0
+      ],
+      "primary": "yaw_rate_deg",
+      "expect": {
+        "yaw_rate_deg": {
+          "steady": [
+            -10,
+            -6
+          ],
+          "t63_min": 0.6
+        },
+        "bank_deg": "none",
+        "nose_pitch_deg": "none"
+      }
+    },
+    {
+      "name": "head_left_8",
+      "plain": "Glance 8 degrees left (inside the free-look zone)",
+      "trim": "cruise",
+      "input": {
+        "head_yaw_deg": 8
+      },
+      "dur": 3.0,
+      "primary": "yaw_rate_deg",
+      "expect": {
+        "yaw_rate_deg": "none",
+        "bank_deg": "none",
+        "nose_pitch_deg": "none"
+      }
+    },
+    {
+      "name": "head_roll_20",
+      "plain": "Tilt your head 20 degrees to the right",
+      "trim": "cruise",
+      "input": {
+        "head_roll_deg": 20
+      },
+      "dur": 3.0,
+      "primary": "bank_deg",
+      "expect": {
+        "bank_deg": "none",
+        "yaw_rate_deg": "none",
+        "nose_pitch_deg": "none"
+      }
+    },
+    {
+      "name": "rt_cruise",
+      "plain": "Pull the right trigger fully, cruising",
+      "trim": "cruise",
+      "input": {
+        "rt": 1.0
+      },
+      "dur": 3.0,
+      "primary": "speed",
+      "expect": {
+        "speed": {
+          "steady": [
+            5.0,
+            40.0
+          ]
+        },
+        "climb": {
+          "steady": [
+            0.3,
+            7.0
+          ]
+        },
+        "bank_deg": "none",
+        "yaw_rate_deg": "none",
+        "nose_pitch_deg": "none"
+      }
+    },
+    {
+      "name": "lt_cruise",
+      "plain": "Pull the left trigger fully while gliding (air brake)",
+      "trim": "cruise",
+      "input": {
+        "lt": 1.0
+      },
+      "dur": 1.5,
+      "primary": "speed",
+      "expect": {
+        "speed": {
+          "steady": [
+            -15,
+            -6
+          ]
+        },
+        "brake": {
+          "steady": [
+            0.9,
+            1.0
+          ]
+        },
+        "bank_deg": "none",
+        "yaw_rate_deg": "none"
+      }
+    },
+    {
+      "name": "spread_full_powered",
+      "plain": "Spread your arms fully, flying with the right trigger held (stronger strokes, no brake)",
+      "trim": "powered",
+      "input": {
+        "spread": 1.0
+      },
+      "dur": 3.0,
+      "primary": "speed",
+      "expect": {
+        "speed": {
+          "steady": [
+            0.5,
+            15
+          ]
+        },
+        "brake": "none",
+        "bank_deg": "none",
+        "yaw_rate_deg": "none"
+      }
+    }
+  ],
+  "harmony": {
+    "_note": "Roll answers at least 3x faster than pitch and yaw (Luna: pitch and yaw fairly unresponsive compared to roll).",
+    "roll": "arm_20_cruise",
+    "slow": [
+      "head_up_30",
+      "head_left_30"
+    ],
+    "min_ratio": 3.0
+  },
+  "thrust_geometry": {
+    "_note": "From hover with a level nose, full right trigger accelerates 30 degrees above the nose (Luna).",
+    "trim": "hover",
+    "angle_deg": 30.0,
+    "tolerance_deg": 3.0
+  },
+  "neutral": {
+    "_note": "Arms down, head forward: no turning, no drift. Cruising with no input: no turning.",
+    "hover_s": 10.0,
+    "drift_max_m": 0.05,
+    "stop_from_speed": 15.0,
+    "stop_within_s": 4.0,
+    "stop_speed_max": 0.5,
+    "cruise_s": 10.0,
+    "cruise_heading_drift_max_deg": 0.5
+  },
+  "jitter": {
+    "_note": "Tracking jitter three times the normal amount, cruising with no input.",
+    "scale": 3.0,
+    "dur": 6.0,
+    "yaw_rate_max_deg": 0.5,
+    "bank_max_deg": 1.0
+  },
+  "continuity": {
+    "_note": "Arms swept smoothly from -40 to +40 degrees over 8 s, no tracking jitter: the bank target (the control curve) never jumps.",
+    "from_deg": -40,
+    "to_deg": 40,
+    "dur": 8.0,
+    "max_step_deg": 2.0
+  },
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "canaries": [
+    {
+      "name": "arm_bias",
+      "plain": "constant 8 degree bias on arm tilt",
+      "caught_by": "neutral cruise heading"
+    },
+    {
+      "name": "invert_yaw",
+      "plain": "head yaw turns the wrong way",
+      "caught_by": "head_left_30"
+    },
+    {
+      "name": "roll_into_pitch",
+      "plain": "roll leaks into nose pitch",
+      "caught_by": "arm_20_cruise"
+    },
+    {
+      "name": "sluggish_roll",
+      "plain": "roll answers slowly (1 s)",
+      "cfg": {
+        "roll_tau_s": 1.0
+      },
+      "caught_by": "arm_20_cruise"
+    },
+    {
+      "name": "discontinuity",
+      "plain": "a 10 degree jump in the roll curve",
+      "caught_by": "continuity"
+    },
+    {
+      "name": "thrust_flat",
+      "plain": "thrust at 0 degrees instead of 30",
+      "cfg": {
+        "thrust_angle_deg": 0.0
+      },
+      "caught_by": "thrust geometry"
+    },
+    {
+      "name": "ignore_facing",
+      "plain": "the bird ignores which way the player faces (the playtest 3 bug)",
+      "skip_frame": true,
+      "caught_by": "facing"
+    },
+    {
+      "name": "bank_yaws_at_hover",
+      "plain": "bank turns the bird at zero airspeed (as v3)",
+      "caught_by": "arm_20_hover"
+    },
+    {
+      "name": "inverted_lift",
+      "plain": "the bank pulls the path out of the turn",
+      "caught_by": "arm_20_cruise"
+    },
+    {
+      "name": "no_weathervane",
+      "plain": "the nose never follows the path",
+      "cfg": {
+        "weathervane_per_ms": 0.0
+      },
+      "caught_by": "arm_20_cruise"
+    },
+    {
+      "name": "switch_jump",
+      "plain": "switching variants in mid-air loses speed and heading",
+      "caught_by": "switch"
+    }
+  ],
+  "facing": {
+    "_note": "Luna faced 173 degrees from tracking forward in playtest 3; QA then only tested within 15 degrees.",
+    "degrees": [
+      0,
+      90,
+      180,
+      270
+    ],
+    "response_tolerance": 1.0,
+    "thrust_tolerance_deg": 5.0
+  },
+  "switch": {
+    "_note": "One tick across a mid-air switch from each other v4 variant.",
+    "max_step": 1.0
+  }
+}

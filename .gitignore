@@ -186,3 +186,6 @@ qa-out/
 
 # Asset pipeline tools (bpy venv, glTF-Validator), installed by tools/asset.sh
 .tools/
+
+# Play-session logs: the player's motion data, never committed (tools/pull-sessions.ps1)
+sessions/

@@ -155,3 +155,72 @@ func test_turning_carves_velocity_round() -> void:
 	# After about 90 degrees of turn, most of the speed points the new way.
 	assert_float(m.velocity.normalized().dot(m.forward())).is_greater(0.8)
 	assert_float(m.velocity.length()).is_greater(14.0)
+
+
+# --- neutral pose (playtest 2 bug: steady left turn with arms by the sides) ---
+
+## Arms hanging by the sides as a real player holds them: hands 0.4 m apart at
+## hip height, 3 cm height difference, controllers pitched down and rolled,
+## head yawed 8 degrees and rolled 3 degrees off the rig's forward.
+func _neutral_input() -> Dictionary:
+	var hb := Basis(Vector3.UP, deg_to_rad(8.0)) * Basis(Vector3.FORWARD, deg_to_rad(3.0))
+	var lb := Basis(Vector3.RIGHT, deg_to_rad(-55.0)) * Basis(Vector3.FORWARD, deg_to_rad(20.0))
+	var rb := Basis(Vector3.RIGHT, deg_to_rad(-48.0)) * Basis(Vector3.FORWARD, deg_to_rad(-15.0))
+	return {"head": Transform3D(hb, Vector3(0.02, 1.62, 0.0)),
+		"left": Transform3D(lb, Vector3(-0.21, 0.88, 0.05)),
+		"right": Transform3D(rb, Vector3(0.19, 0.85, 0.04)),
+		"lt": 0.0, "rt": 0.0, "tracked": true}
+
+
+func _controller() -> V2Controller:
+	var c := V2Controller.new()
+	c.setup(_cfg())
+	c.perch(0.0)
+	# Stand on the perch a moment (the game captures the player's neutral here).
+	for i in 72:
+		c.step(_neutral_input(), DT)
+	return c
+
+
+func test_symmetric_neutral_pose_turns_exactly_zero() -> void:
+	var c := _controller()
+	var sym := {"head": Transform3D(Basis(), Vector3(0, 1.6, 0)),
+		"left": Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-50.0)), Vector3(-0.2, 0.86, 0.05)),
+		"right": Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-50.0)), Vector3(0.2, 0.86, 0.05)),
+		"lt": 0.0, "rt": 0.0, "tracked": true}
+	c.start_flying(0.0)
+	for i in int(5.0 / DT):
+		c.step(sym, DT)
+	assert_float(c.yaw_rate).is_equal(0.0)
+
+
+func test_neutral_pose_hovers_without_turning() -> void:
+	var c := _controller()
+	c.start_flying(0.0)
+	var drift := Vector3.ZERO
+	var h0 := c.heading
+	for i in int(10.0 / DT):
+		drift += c.step(_neutral_input(), DT) * DT
+		assert_float(c.yaw_rate).override_failure_message("yaw rate %f at tick %d" % [c.yaw_rate, i]).is_equal(0.0)
+	assert_float(c.heading).is_equal(h0)
+	assert_float(drift.length()).is_less(0.01)
+
+
+func test_neutral_pose_from_speed_coasts_to_a_stop_without_turning() -> void:
+	var c := _controller()
+	c.start_flying(15.0)
+	var h0 := c.heading
+	for i in int(4.0 / DT):
+		c.step(_neutral_input(), DT)
+	assert_float(c.heading).is_equal(h0)
+	assert_float(c.velocity.length()).is_less(0.5)
+
+
+func test_left_trigger_still_glides_with_arms_down() -> void:
+	var c := _controller()
+	c.start_flying(15.0)
+	var inp := _neutral_input()
+	inp["lt"] = 1.0
+	for i in int(3.0 / DT):
+		c.step(inp, DT)
+	assert_float(c.velocity.length()).is_greater(12.0)

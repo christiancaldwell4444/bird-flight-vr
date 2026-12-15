@@ -1,4 +1,4 @@
-# One-command QA for the bird flight slice.
+﻿# One-command QA for the bird flight slice.
 # Runs: import, unit tests (gdUnit4), bot scenarios with comfort lint, screenshots.
 # Never trusts exit codes alone: every stage must leave a fresh result file.
 param([switch]$SkipShots)
@@ -8,6 +8,8 @@ $godot = & "$PSScriptRoot\find-godot.ps1"
 $out = Join-Path $root "qa-out"
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Path $out | Out-Null
+# Keep Godot from importing QA output (CSVs became translation resources and broke exports).
+New-Item -ItemType File -Path (Join-Path $out ".gdignore") | Out-Null
 $start = Get-Date
 $stages = [ordered]@{}
 
@@ -16,7 +18,7 @@ Write-Host "== Import"
 $stages["import"] = -not (Select-String -Path "$out\import.log" -Pattern "SCRIPT ERROR|Parse Error|Failed to load" -Quiet)
 
 Write-Host "== Unit tests"
-& $godot --headless --path $root -s -d res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://tests --ignoreHeadlessMode -rd "$out\gdunit" -c 2>&1 | Tee-Object "$out\unit.log" | Out-Null
+& $godot --headless --path $root --xr-mode off -s -d res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://tests --ignoreHeadlessMode -rd "$out\gdunit" -c 2>&1 | Tee-Object "$out\unit.log" | Out-Null
 $xml = Get-ChildItem "$out\gdunit" -Recurse -Filter "results.xml" -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($xml -and $xml.LastWriteTime -gt $start) {
   [xml]$x = Get-Content $xml.FullName
@@ -39,7 +41,7 @@ if (-not $SkipShots) {
   Write-Host "== Screenshots"
   & $godot --path $root --xr-mode off --resolution 1280x720 res://src/qa/shots.tscn 2>&1 | Tee-Object "$out\shots.log" | Out-Null
   $shots = Get-ChildItem "$out\shots" -Filter *.png -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt $start }
-  $stages["shots"] = ($shots.Count -ge 6)
+  $stages["shots"] = ($shots.Count -ge 8)
   Write-Host ("   {0} shots" -f $shots.Count)
 }
 

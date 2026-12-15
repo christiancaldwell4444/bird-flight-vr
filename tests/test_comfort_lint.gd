@@ -23,14 +23,14 @@ func _clean(n: int = 300) -> Array:
 
 
 func _fails_only(rows: Array, rule: String) -> void:
-	var res := ComfortLint.check(rows, Tuning.limits(), DT)
+	var res := ComfortLint.check(rows, Tuning.read("res://tests/comfort_lint_reference.json"), DT)
 	assert_bool(res["pass"]).is_false()
 	for k in res["rules"]:
 		assert_bool(res["rules"][k]["pass"]).override_failure_message("rule %s" % k).is_equal(k != rule)
 
 
 func test_clean_flight_passes() -> void:
-	assert_bool(ComfortLint.check(_clean(), Tuning.limits(), DT)["pass"]).is_true()
+	assert_bool(ComfortLint.check(_clean(), Tuning.read("res://tests/comfort_lint_reference.json"), DT)["pass"]).is_true()
 
 
 func test_canary_rig_roll() -> void:
