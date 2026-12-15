@@ -8,6 +8,8 @@ $godot = & "$PSScriptRoot\find-godot.ps1"
 $out = Join-Path $root "qa-out"
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Path $out | Out-Null
+# Keep Godot from importing QA output (CSVs became translation resources and broke exports).
+New-Item -ItemType File -Path (Join-Path $out ".gdignore") | Out-Null
 $start = Get-Date
 $stages = [ordered]@{}
 

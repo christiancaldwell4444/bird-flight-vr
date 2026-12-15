@@ -1,4 +1,4 @@
-# Installs the latest Quest build on the headset over USB and starts it.
+﻿# Installs the latest Quest build on the headset over USB and starts it.
 # Rebuilds builds\quest\BirdFlight.apk first when it is older than the game's
 # sources (src, data, addons, project.godot, export_presets.cfg) or with -Rebuild.
 #   powershell -ExecutionPolicy Bypass -File tools\play-quest.ps1 [-Rebuild] [-NoLaunch]
@@ -41,7 +41,6 @@ if ($needBuild) {
 }
 
 # --- wait for an authorized headset ---
-& $adb start-server 2>$null | Out-Null
 $deadline = (Get-Date).AddSeconds($WaitSeconds)
 $hinted = ''
 while ($true) {
