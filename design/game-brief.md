@@ -8,7 +8,9 @@
 
 **Genre:** VR flight, embodied (arms as wings).
 
-**Controls:** Arms out = glide. Hands together = tuck and dive. Both hands sweep down fast after raising them = flap. Variant A (Wings steer): lower one hand to bank that way, tip both hands down to dive. Variant B (Head steer, after Eagle Flight): tilt your head to bank, look down to dive. Y switches variant, X respawns at the last ring. *(provisional)*
+**Controls (v2, current):** Right trigger = fly (thrust towards where you look and the bird's front, plus lift). Left trigger = glide (no air resistance along the bird's front). Arm spread = grip on the air: stronger air brake and stronger thrust; half spread is normal, full spread with no left trigger hovers. Tip both hands down or up = point the bird's nose (dive or climb). Turning blends arm tilt (steady, fine) and head (free look cone, a big head move turns hard). Y / B = next / previous version; X respawns at the last ring.
+
+**Controls (v1, kept for comparison):** Arms out = glide. Hands together = tuck and dive. Both hands sweep down fast after raising them = flap. Variant A (Wings steer): lower one hand to bank that way, tip both hands down to dive. Variant B (Head steer, after Eagle Flight): tilt your head to bank, look down to dive. Y switches variant, X respawns at the last ring. *(provisional)*
 
 **Question:** Does arm-driven flight feel intuitive within a minute and enjoyable for ten, with no more than mild discomfort (Fast Motion Sickness score 0 to 3 out of 20)?
 
@@ -40,12 +42,15 @@ From ring 3 the canyon walls and pillars punish a sloppy line; ring 10 threads a
 - [x] 12-ring grey-box course with canyon, arch and towers
 - [x] Comfort layer: yaw-only rig, rate limits, vignette in turns and speed changes, beak, fade on crash, still perch
 - [x] Desktop keyboard fallback (for QA and quick looks)
+- [x] Version list in game: current iteration plus the previous two (v1 A, v1 B, v2)
+- [x] v2 air-grip flight: trigger thrust and glide, arm-spread grip and hover, blended arm and head steering with a rate kick, fast dives, swoops that climb
 
 ## Keep
--
+- Arms outstretched: the soaring, gliding sensation of wings (playtest 1).
+- The beak as a fixed reference; now black, towards a crow (playtest 1).
 
 ## Avoid
--
+- Flapping the arms to fly: tiring, little space, the main source of queasiness (playtest 1).
 
 ## Out of scope
 - Any art, audio, music or bird body (slice 2 and later)
@@ -55,8 +60,9 @@ From ring 3 the canyon walls and pillars punish a sloppy line; ring 10 threads a
 
 ## Build order
 1. Fly the course with variant A and B, comfort lint passing (this build).
-2. Tune feel from Luna's play (feel sweeps, workflow 4).
-3. Visible wings and body (rung 2), then sound.
+2. Tune feel from Luna's play (feel sweeps, workflow 4). Iteration 2 (v2) done from playtest 1; playtest 2 next.
+3. Visible wings and body (rung 2): a modelled crow, Blender asset workflow in its own thread; then sound.
+4. After the grey-box settles: back to planning, a full project interview for the whole game's vision.
 
 ---
 **Kill condition:** if both variants still feel unintuitive or sickening after two tuning rounds, switch to controller-pointing flight (XR Tools flight) as the baseline.

@@ -5,11 +5,13 @@ Read this section first; the template text below it is the general framework.
 - Engine Godot 4.7, GDScript, Mobile renderer, OpenXR. Dev headset Quest 2, release target Quest 3/3S.
 - Luna is the director: high-level decisions and taste only. Never ask Luna to debug, paste errors or run commands. Run, test and fix things yourself, then hand over a runnable build, the QA report and specific feedback questions.
 - Light rigor: the only design docs are `design/game-brief.md` and `design/ledger.md`. Do not add more documents before code.
-- Tunables live only in `data/*.json`. Comfort rules C1-C8 in the ledger are enforced by `src/qa/comfort_lint.gd`; never loosen a limit or a test to make QA pass. Fix the code, or raise the limit with Luna and log it under Overrides.
+- **Versions (Luna's standing rule, 2026-12-14):** every build holds the current iteration plus the previous two, selectable in game (Y next, B previous; desktop V). `data/versions.json` lists them; each version lives in `src/versions/<id>/` with its own `data/<id>/` tuning, comfort limits and QA scenarios, and implements `FlightController` (`src/versions/flight_controller.gd`). Older versions are frozen: never edit their files; their QA must stay green unchanged. A new iteration is a new folder plus a versions.json entry; drop the oldest when a fourth would appear. Shared code (rig, course, comfort, QA) must stay version-agnostic.
+- Tunables live only in `data/**/*.json`. Comfort rules C1-C8 in the ledger are enforced by `src/qa/comfort_lint.gd`; never loosen a limit or a test to make QA pass. Fix the code, or raise the limit with Luna and log it under Overrides.
 - Anything Luna approves after play goes in the brief's Keep list with its pinned values and becomes a regression check.
-- QA, one command (Windows): `powershell -ExecutionPolicy Bypass -File tools/qa.ps1` → `qa-out/report.md`, `qa-out/stages.txt`, `qa-out/shots/*.png` (check shots against `design/qa-shots-checklist.md`). Exit codes are not trusted; the script checks fresh result files.
+- QA, one command (Windows): `powershell -ExecutionPolicy Bypass -File tools/qa.ps1` → `qa-out/report.md`, `qa-out/stages.txt`, `qa-out/shots/*.png` (check shots against `design/qa-shots-checklist.md`). Exit codes are not trusted; the script checks fresh result files. The report has one section per version.
 - Build: `tools/build.ps1` → `builds/windows/BirdFlight.exe` (PC VR via Link/Air Link) and `builds/quest/BirdFlight.apk`.
-- Desktop look without a headset: `godot --path . --xr-mode off` (A/D bank, W dive, S climb, Space flap, Shift tuck, V variant, R respawn).
+- Desktop look without a headset: `godot --path . --xr-mode off`. V next version, R respawn. v1: A/D bank, W dive, S climb, Space flap, Shift tuck. v2: A/D arm turn, Q/E head turn, W/S nose down/up, Space right trigger, Shift left trigger, 1/2/3 spread.
+- Deploy to the Quest: `Play-on-Quest.bat` (rebuilds if stale, installs over USB, launches). PC VR: `Play-on-PC-VR.bat`.
 
 # Claude Code Game Studios -- Game Studio Agent Architecture
 
