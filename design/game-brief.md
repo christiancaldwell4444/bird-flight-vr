@@ -8,9 +8,7 @@
 
 **Genre:** VR flight, embodied (arms as wings).
 
-**Controls (v2, current):** Right trigger = fly (thrust towards where you look and the bird's front, plus lift). Left trigger = glide (no air resistance along the bird's front). Arm spread = grip on the air: stronger air brake and stronger thrust; half spread is normal, full spread with no left trigger hovers. Tip both hands down or up = point the bird's nose (dive or climb). Turning blends arm tilt (steady, fine) and head (free look cone, a big head move turns hard). Y / B = next / previous version; X respawns at the last ring.
-
-**Controls (v1, kept for comparison):** Arms out = glide. Hands together = tuck and dive. Both hands sweep down fast after raising them = flap. Variant A (Wings steer): lower one hand to bank that way, tip both hands down to dive. Variant B (Head steer, after Eagle Flight): tilt your head to bank, look down to dive. Y switches variant, X respawns at the last ring. *(provisional)*
+**Controls (v4, current; three variants):** Face where you want to go: that is the bird's front. Right trigger = fly, mostly forward and a little up. Arm tilt = bank, and the bank curves your path like a glider: the slower you are the less it does. Head = slowly points the nose, up to climb, down to dive. Arms down = hover. A: hold the left trigger to glide, arms wide brake. B: gliding is the default, the left trigger is the air brake. C: as B, with real gravity and lift. Y / B = next / previous version, at any moment; X respawns at the last ring. v2 and v3 are kept for comparison.
 
 **Question:** Does arm-driven flight feel intuitive within a minute and enjoyable for ten, with no more than mild discomfort (Fast Motion Sickness score 0 to 3 out of 20)?
 
@@ -42,7 +40,9 @@ From ring 3 the canyon walls and pillars punish a sloppy line; ring 10 threads a
 - [x] 12-ring grey-box course with canyon, arch and towers
 - [x] Comfort layer: yaw-only rig, rate limits, vignette in turns and speed changes, beak, fade on crash, still perch
 - [x] Desktop keyboard fallback (for QA and quick looks)
-- [x] Version list in game: current iteration plus the previous two (v1 A, v1 B, v2)
+- [x] Version list in game: current iteration plus the previous two (v2, v3, v4-A/B/C), with a version line always on the instruments and a controls card on the perch
+- [x] v4 "lift turn" flight in three variants: banking curves the path through lift (default v4-A)
+- [x] Information catalogue (`data/hud_catalogue.json`): every kind of information that helps a flier, 37 shown, 9 planned, each with an idea for a diegetic form
 - [x] v3 "RC bird" flight: arm tilt rolls, turning from bank; the head slowly points the nose and adds a little yaw; thrust forward and 30 degrees up; glide, grip and hover as v2 (default version; v1 and v2 kept)
 - [x] Flight instruments for every version (cockpit-fixed): speed, altitude, vertical speed, heading, thrust, air brake, glide, wings, bank, nose, attitude, horizon, nose/look/flight-path markers, forward ring and recentre
 - [x] QA with simulated bodies through the real pose reading, a written control spec, planted-defect canaries; play sessions logged locally for a scan
@@ -51,6 +51,7 @@ From ring 3 the canyon walls and pillars punish a sloppy line; ring 10 threads a
 ## Keep
 - Arms outstretched: the soaring, gliding sensation of wings (playtest 1).
 - The beak as a fixed reference; now black, towards a crow (playtest 1).
+- The instruments: excellent, keep developing them (playtest 3).
 - Arms down by the sides, head forward = a still hover that never turns (playtest 2).
 
 ## Avoid
@@ -64,7 +65,7 @@ From ring 3 the canyon walls and pillars punish a sloppy line; ring 10 threads a
 
 ## Build order
 1. Fly the course with variant A and B, comfort lint passing (this build).
-2. Tune feel from Luna's play (feel sweeps, workflow 4). Iteration 2 (v2) done from playtest 1; iteration 3 (v3, RC bird) from playtest 2; playtest 3 next. Later, more bird-like: stall and speed-dependent control authority.
+2. Tune feel from Luna's play (feel sweeps, workflow 4). Iteration 2 (v2) done from playtest 1; iteration 3 (v3, RC bird) from playtest 2; iteration 4 (v4, lift turn, three variants) from playtest 3; playtest 4 next. After that, turn the useful readouts into diegetic signs. Later, more bird-like: stall and speed-dependent control authority.
 3. Visible wings and body (rung 2): a modelled crow, Blender asset workflow in its own thread; then sound.
 4. After the grey-box settles: back to planning, a full project interview for the whole game's vision.
 

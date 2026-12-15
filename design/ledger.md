@@ -1,7 +1,7 @@
 <!-- PROTOTYPE - NOT FOR PRODUCTION -->
 # Decision ledger: bird flight slice 1
 
-Light rigor: core loop and comfort only. Status is **proposed** until Luna ratifies after play. Every rule has a test; "lint" means `src/qa/comfort_lint.gd`, run on every bot scenario. Numbers live in each version's `data/<version>/flight_tuning.json` and `comfort_limits.json` (v1 frozen in `data/v1/`, v2 in `data/v2/`).
+Light rigor: core loop and comfort only. Status is **proposed** until Luna ratifies after play. Every rule has a test; "lint" means `src/qa/comfort_lint.gd`, run on every bot scenario. Numbers live in each version's `data/<version>/flight_tuning.json` and `comfort_limits.json` (v2 and v3 frozen in `data/v2/` and `data/v3/`; v1 is retired, git tag `v1-final`).
 
 ## Core loop
 | ID | Decision | Why (source) | Test | Status |
@@ -20,7 +20,11 @@ Light rigor: core loop and comfort only. Status is **proposed** until Luna ratif
 | L13 | v3 thrust (right trigger) along the bird's front tilted 30 degrees up in its own frame (mostly forward, slightly up, leans with bank); it no longer follows the look | Luna, 2026-12-14 | control spec thrust geometry (30 +- 3 degrees) | proposed |
 | L14 | Flight instruments for every version, fixed to the body like a cockpit (only the look reticle follows the head): speed, altitude, vertical speed, heading, thrust, air brake, glide, wings, bank, nose, attitude indicator, horizon, nose/look/flight-path markers, a forward ring marking the free-look zone, recentre on the right stick | Luna: debug markers and readouts a pilot needs, and help finding "forward". Meta: avoid head-locked UI | screenshot 07 | proposed |
 | L15 | QA drives the current version with simulated bodies (uneven hands, body turned off-centre, jitter, sway; 5 bodies) through the real pose reading, measured against a written control spec; planted defects must be caught; play sessions are logged locally for a scan | Luna: the suite missed iffy movement; the old bots skipped pose reading | `tests/test_v3_flight.gd`, report canaries | proposed |
-| L10 | Every build holds the current iteration plus the previous two, selectable in game; older versions frozen, their QA kept green | Luna's standing rule (2026-12-14): A/B testing and modular, non-load-bearing systems | `tests/test_versions.gd`; v1 QA unchanged | ratified |
+| L16 | One body frame for every version: the bird's front is where the player physically faces. It is captured under the fade at each (re)start, follows the player on the perch, is fixed in flight, and resets with a blink on a recentre. The world never moves with it on the perch | Playtest 3: the right trigger pushed backwards. Luna's log: facing 179 degrees from the headset's own forward, which v3 used as the bird's front | `tests/test_body_frame.gd` (all versions, facing 0/90/180/270, and the same test fails without the frame); every v4 pilot body stands turned and off-centre | proposed |
+| L17 | v4 turning is made by lift: bank tilts the lift and curves the path at min(g tan(bank), lift sin(bank)) / V; lift available = g (V / 8 m/s)^2 x wing area. Radius grows with V^2, a hover bank turns nothing, and the nose follows the airflow (weathervane). Bank itself never yaws | Luna, 2026-12-15: roll should only roll, turning comes from air pushing the tilted wings. Correct for real flight. v3 turned up to 50 degrees/s while almost standing still | `data/v4/control_spec_*.json` (turn rate within 15% of g tan(bank)/V at 15 and 40 m/s, hover bank, roll-before-yaw, sideslip), `tests/test_v4_flight.gd` | proposed |
+| L18 | v4 has three variants, each changing one thing: A lift turn (v3's triggers), B glides by default (left trigger = air brake), C true glide (real gravity and lift: about 1.25 m/s sink at 15 m/s, stall, zoom). Switching between them is instant in mid-air and keeps position, speed and bank | Luna: present a few variants to toggle between and judge | pilot task `variant_switch`, canary "switch jump" | proposed, Luna picks after playtest 4 |
+| L19 | `data/hud_catalogue.json` lists every kind of information that could help a flier, shown or planned, each with the question it answers and an idea for a diegetic form; the instruments take their words from it | Luna, 2026-12-15: first identify all the information, then make it diegetic | `tests/test_instruments.gd` (every shown entry has a live value in v4 A, B and C), shots 07 and 08 | proposed |
+| L10 | Every build holds the current iteration plus the previous two, selectable in game; older versions frozen, their QA kept green | Luna's standing rule (2026-12-14): A/B testing and modular, non-load-bearing systems | `tests/test_versions.gd`; v2 and v3 QA unchanged | ratified |
 
 ## Comfort
 | ID | Rule | Why (source) | Test | Status |
@@ -37,8 +41,12 @@ Light rigor: core loop and comfort only. Status is **proposed** until Luna ratif
 ## Overrides
 | ID | Rule | Change | Why | Re-check |
 |---|---|---|---|---|
-| O1 | C3 (v2 and v3; v1 keeps its limits) | Cap 7.2 to 21 m/s2; brief share from 25% above 4 m/s2 to 75% above 10 m/s2 | Luna, 2026-12-14: faster dive and climb requested after playtest 1 reported minimal queasiness (mostly from flapping). Course run measures 11% of flight above 1 g | Queasiness score in playtest 2 |
+| O1 | C3 (v2, v3 and v4) | Cap 7.2 to 21 m/s2; brief share from 25% above 4 m/s2 to 75% above 10 m/s2 | Luna, 2026-12-14: faster dive and climb requested after playtest 1 reported minimal queasiness (mostly from flapping). Course run measures 11% of flight above 1 g | Queasiness score in playtest 2 |
+
+## Lessons kept from v1 (retired 2026-12-15, tag `v1-final`)
+Arms as wings give a clear sensation of flight. Flapping is tiring, needs space and caused most of the queasiness. Arm and head steering are each incomplete alone.
 
 ## Playtest log
+- 2026-12-15, playtest 3 (Luna, PC VR over Link, v3, 97 s flying): the head-up display is excellent, add every kind of information that helps; movement much better; the right trigger pushed backwards and up (L16); roll also yawed the bird, turning should come from banking at speed (L17); did not know how to switch versions (the list hung behind Luna for the same reason as the thrust; version line and controls card added). Led to v4.
 - 2026-12-15, playtest 2 (Luna, PC VR over Link, v2): the steady turn with arms down was fixed the same night. Movement still iffy; wants debug instruments, a QA suite that reads the new controls, thrust forward and 30 degrees up, arm tilt for roll and the head for slower pitch and yaw, RC-plane-like flight. Led to v3. Answered so far: the head points the nose, not the hands.
 - 2026-12-14, playtest 1 (Luna, Quest 2, v1): flight already gives a clear, tangible sensation. Minimal queasiness, mostly from flapping. Wants A and B blended, trigger propulsion, arm spread as grip, much faster dive, faster climb, black beak. Led to v2.
