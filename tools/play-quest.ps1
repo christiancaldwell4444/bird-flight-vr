@@ -41,6 +41,10 @@ if ($needBuild) {
 }
 
 # --- wait for an authorized headset ---
+# Start the adb daemon detached: if it starts while this script's output is
+# captured, it inherits the pipe and the caller waits forever.
+Start-Process -FilePath $adb -ArgumentList 'start-server' -WindowStyle Hidden
+Start-Sleep -Seconds 3
 $deadline = (Get-Date).AddSeconds($WaitSeconds)
 $hinted = ''
 while ($true) {

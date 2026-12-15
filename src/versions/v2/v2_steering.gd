@@ -65,5 +65,14 @@ func update(arm: float, head: float, dt: float) -> float:
 	# Kick = gain x how far the smoothed input moved this tick, decaying over rate_decay_s.
 	_arm_kick = _arm_kick * decay + c("arm_rate_gain") * (_arm_lp - arm_prev)
 	_head_kick = _head_kick * decay + c("head_rate_gain") * (_head_lp - head_prev)
+	# Kicks and filters settle to exactly zero, so a still player never creeps round.
+	if absf(_arm_kick) < 1e-4:
+		_arm_kick = 0.0
+	if absf(_head_kick) < 1e-4:
+		_head_kick = 0.0
+	if absf(_arm_lp - arm) < 1e-5:
+		_arm_lp = arm
+	if absf(_head_lp - head) < 1e-5:
+		_head_lp = head
 	var turn := arm_part(_arm_lp) + _arm_kick + head_part(_head_lp) + _head_kick
 	return clampf(turn, -1.0, 1.0)

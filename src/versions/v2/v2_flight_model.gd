@@ -63,9 +63,10 @@ func start_flying(speed: float) -> void:
 
 
 ## One tick. turn -1..1 (+ = right), pitch_in -1..1 (+ = nose up),
-## spread 0..1, lt and rt 0..1, look = head forward in rig space.
+## spread 0..1, lt and rt 0..1, look = head forward in rig space,
+## rest 0..1 = arms down by the sides (air brake as at full grip: hover).
 ## Returns the world velocity.
-func step(turn: float, pitch_in: float, spread: float, lt: float, rt: float, look: Vector3, dt: float) -> Vector3:
+func step(turn: float, pitch_in: float, spread: float, lt: float, rt: float, look: Vector3, dt: float, rest: float = 0.0) -> Vector3:
 	if perched:
 		tangential_accel = 0.0
 		velocity = Vector3.ZERO
@@ -116,8 +117,10 @@ func step(turn: float, pitch_in: float, spread: float, lt: float, rt: float, loo
 	# Air resistance: forward axis (left trigger removes it), lateral axes carve.
 	var vf := v.dot(f)
 	var vp := v - f * vf
-	var kf := c("drag_fwd") * grip * grip * (1.0 - clampf(lt, 0.0, 1.0))
-	var kl := c("drag_lateral") * maxf(grip, c("drag_lateral_floor"))
+	# Arms down by the sides brake like full grip, so neutral settles into a hover.
+	var brake := maxf(grip, clampf(rest, 0.0, 1.0))
+	var kf := c("drag_fwd") * brake * brake * (1.0 - clampf(lt, 0.0, 1.0))
+	var kl := c("drag_lateral") * maxf(brake, c("drag_lateral_floor"))
 	var vf2 := vf * exp(-kf * dt)
 	var vp2 := vp * exp(-kl * dt)
 	if vf2 >= 0.0:
