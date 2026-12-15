@@ -5,7 +5,7 @@
 # Runs anywhere Python 3.11+ and Node exist (the cloud container included):
 # Blender comes from the pip "bpy" module in .tools/bpy, so no Blender install
 # is needed. Outputs: the .glb named in data/asset_<id>.json, and
-# qa-out/assets/<id>/ (report.md, lint.json, validator.json, shots/*.png).
+# qa-out/assets/<id>/ (report.md, lint.json, validator.json, shots/*.png, review.html).
 set -uo pipefail
 ID="${1:?asset id, e.g. crow}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -51,11 +51,14 @@ echo "== Renders"
 N=$(find "$OUT/shots" -name '*.png' -newer "$STAMP" | wc -l)
 [ "$N" -ge 9 ] && STAGE[renders]=PASS || STAGE[renders]=FAIL
 
+"$PY" "$ROOT/tools/blender/review_page.py" "$SPEC" "$GLB" "$OUT/lint.json" "$OUT/review.html" >> "$OUT/render.log" 2>&1
+
 {
   echo "# Asset report: $ID"; echo
   for k in build validator lint lint_tests renders; do [ -n "${STAGE[$k]:-}" ] && echo "- $k: ${STAGE[$k]}"; done
   echo; cat "$OUT/lint.md" 2>/dev/null
-  echo; echo "Shots: qa-out/assets/$ID/shots/ (check against design/qa-shots-checklist.md, Crow section)"
+  echo; echo "3D review page: qa-out/assets/$ID/review.html"
+  echo "Shots: qa-out/assets/$ID/shots/ (check against design/qa-shots-checklist.md, Crow section)"
 } > "$OUT/report.md"
 echo "== Summary"; grep '^- ' "$OUT/report.md"
 grep -q FAIL "$OUT/report.md" && exit 1 || exit 0

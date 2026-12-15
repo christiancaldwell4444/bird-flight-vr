@@ -3,7 +3,6 @@
 - build: PASS
 - validator: PASS
 - lint: PASS
-- lint_tests: PASS
 - renders: PASS
 
 # Asset lint: crow
@@ -37,4 +36,5 @@
 | loop_seamless:flap | pass | 0.0 | 0.001 |
 | animation:perch | pass | present | present |
 
+3D review page: qa-out/assets/crow/review.html
 Shots: qa-out/assets/crow/shots/ (check against design/qa-shots-checklist.md, Crow section)
