@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<meta name="claude:search" content="A 3D review page for a game character model: a low-poly crow shown on a turntable that you can rotate and zoom. Buttons switch between its glide, dive, flap and perch poses and a first-person view of the beak. A strip lists its size, triangle count and the automated check results. Also known as a model viewer or asset turntable.">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9ecf2,#10131c);--ink:light-dark(#141821,#e7eaf2);--sky:light-dark(#c9d3e3,#1c2333);--accent:#ff8a1f;--muted:light-dark(#4b5466,#9aa3b5);--line:light-dark(#c3cad8,#2a3244)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{max-width:1240px;margin:0 auto;padding:20px 16px 8px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between}
+h1{font:700 clamp(28px,4vw,44px)/1.05 "Space Grotesk",sans-serif;margin:0}
+header p{margin:0;color:var(--muted)}
+main{max-width:1240px;margin:0 auto;padding:0 16px 32px}
+#stage{position:relative;height:min(62vh,640px);min-height:340px;border-radius:14px;overflow:hidden;background:linear-gradient(#5f8fcf,#e6dcc8)}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:#fff}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}
+.facts div{border-top:2px solid var(--line);padding-top:8px}
+.facts b{display:block;font:700 26px/1.1 "Space Grotesk",sans-serif}
+.facts span{color:var(--muted);font-size:14px}
+.ok{color:light-dark(#1d7a3a,#5fd38a)}.fail{color:#e5484d}
+details{border-top:1px solid var(--line);padding:12px 0}
+summary{cursor:pointer;font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}
+td,th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.scroll{overflow-x:auto}
+small{color:var(--muted)}
+</style>
+</head>
+<body>
+<header><h1>__TITLE__</h1><p>__SUBTITLE__</p></header>
+<main>
+<div id="stage"><div id="load">Loading the model…</div></div>
+<div class="bar" id="poses"></div>
+<div class="facts" id="facts"></div>
+<details><summary id="lintsum">Automated checks</summary><div class="scroll"><table id="lint"></table></div></details>
+<small>Drag to turn, scroll or pinch to zoom. Built by tools/asset.sh from data/asset___ID__.json; lighting follows the chosen style's scene look (warm sun, sky and grass ambient).</small>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script id="lintdata" type="application/json">__LINT__</script>
+<script>
+{
+const GLB = "__GLB_B64__";
+const lint = JSON.parse(document.getElementById("lintdata").textContent);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const val = id => (lint.checks.find(c => c.id === id) || {}).value;
+const facts = [
+  [val("length_m") + " m", "beak to tail"],
+  [val("wingspan_m") + " m", "wingspan"],
+  [Number(val("triangles")).toLocaleString(), "triangles"],
+  [val("draw_calls"), "draw calls"],
+  [val("bones"), "bones"],
+];
+document.getElementById("facts").innerHTML = facts.map(f => `<div><b>${esc(f[0])}</b><span>${esc(f[1])}</span></div>`).join("");
+const failed = lint.checks.filter(c => !c.pass).length;
+document.getElementById("lintsum").innerHTML = `Automated checks: <span class="${failed ? "fail" : "ok"}">${failed ? failed + " failing" : "all " + lint.checks.length + " pass"}</span>`;
+document.getElementById("lint").innerHTML = "<tr><th>Check</th><th>Result</th><th>Value</th><th>Limit</th></tr>" +
+  lint.checks.map(c => `<tr><td>${esc(c.id)}</td><td class="${c.pass ? "ok" : "fail"}">${c.pass ? "pass" : "fail"}</td><td>${esc(JSON.stringify(c.value))}</td><td>${esc(JSON.stringify(c.limit))}</td></tr>`).join("");
+
+const stage = document.getElementById("stage");
+const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, 0.005, 50);
+camera.position.set(0.48, 0.26, 0.58);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0, 0);
+controls.enableDamping = true;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 1.2;
+// Scene look of art style A: one warm sun plus sky/ground ambient.
+scene.add(new THREE.HemisphereLight(0x5f8fcf, 0x5c7a47, 1.1));
+const sun = new THREE.DirectionalLight(0xfff1d6, 2.2); sun.position.set(1.0, 1.6, 0.8); scene.add(sun);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(0.32, 48), new THREE.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 0.08}));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.105; scene.add(ground);
+
+let mixer = null, actions = {}, current = null, model = null, fp = false;
+const clock = new THREE.Clock();
+const bytes = Uint8Array.from(atob(GLB), c => c.charCodeAt(0));
+new THREE.GLTFLoader().parse(bytes.buffer, "", gltf => {
+  model = gltf.scene;
+  scene.add(model);
+  mixer = new THREE.AnimationMixer(model);
+  for (const clip of gltf.animations) actions[clip.name] = mixer.clipAction(clip);
+  document.getElementById("load").remove();
+  const names = ["glide", "dive", "flap", "perch"].filter(n => actions[n]);
+  const bar = document.getElementById("poses");
+  bar.innerHTML = names.map(n => `<button data-pose="${n}">${n[0].toUpperCase() + n.slice(1)}</button>`).join("") +
+    `<button id="fpv">First-person view</button><button id="spin" aria-pressed="true">Turntable</button>`;
+  bar.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.pose) play(b.dataset.pose);
+    if (b.id === "spin") { controls.autoRotate = !controls.autoRotate; b.setAttribute("aria-pressed", controls.autoRotate); }
+    if (b.id === "fpv") setFP(!fp);
+  });
+  play("glide");
+}, err => { document.getElementById("load").textContent = "Could not load the model: " + err; });
+
+function play(name) {
+  const next = actions[name];
+  if (current && current !== next) current.fadeOut(0.25);
+  next.reset().setLoop(name === "flap" ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+  next.clampWhenFinished = true;
+  next.fadeIn(0.25).play();
+  current = next;
+  document.querySelectorAll("[data-pose]").forEach(b => b.setAttribute("aria-pressed", b.dataset.pose === name));
+}
+function setFP(on) {
+  fp = on;
+  document.getElementById("fpv").setAttribute("aria-pressed", on);
+  const head = model.getObjectByName("Crow_Head");
+  if (head) head.visible = !on;
+  controls.enabled = !on;
+  if (on) {
+    controls.autoRotate = false;
+    document.getElementById("spin").setAttribute("aria-pressed", false);
+    play("glide");
+    camera.position.set(0, 0.088, 0.112);
+    camera.lookAt(0, 0.02, 1.2);
+    camera.fov = 90;
+  } else {
+    camera.fov = 40;
+    camera.position.set(0.48, 0.26, 0.58);
+    controls.target.set(0, 0, 0);
+  }
+  camera.updateProjectionMatrix();
+}
+function size() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+const ro = new ResizeObserver(size); ro.observe(stage);
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta();
+  if (mixer) mixer.update(dt);
+  if (!fp) controls.update();
+  renderer.render(scene, camera);
+});
+}
+</script>
+</body>
+</html>

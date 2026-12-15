@@ -12,3 +12,16 @@ The agent checks each shot in `qa-out/shots/` against these lines and writes yes
 | 05_crash_fade_half | Scene about half dimmed to black evenly |
 | 06_final_ring | Final ring visible above; far tower readable as a landmark |
 | All | No missing geometry, no pink or black missing-material surfaces, no z-fighting on the ground |
+
+## Crow asset (`qa-out/assets/crow/shots/`, from `tools/asset.sh crow`)
+
+| Shot | Must show |
+|---|---|
+| 01_three_quarter_glide | Reads as a crow at a glance: blue-black, stout beak, five splayed primaries per wing, rounded tail |
+| 02_top_silhouette | Symmetric wings; wingspan about twice the body length; fingered tips; fan tail, not a wedge |
+| 03_side_perch | Wings folded along the back, legs down, three toes forward and one back; nothing through the body |
+| 04_front_glide | Slight upward dihedral; wings level with each other |
+| 05_flap_up / 06_flap_down | Clear up and down extremes of the wingbeat; wings never pass through the body |
+| 07_dive | Wings swept back and narrower than in glide |
+| 08_head_closeup | Eye visible, beak black and straight with only the tip curving, bristles over the beak base |
+| All | No holes, no stray triangles, no white or pink surfaces, form readable despite the dark colour |
