@@ -1,7 +1,7 @@
 {
   "_note": "Playable versions in this build, shown in this order in the in-game list. Rule (Luna, 2026-12-14): every build holds the current iteration plus the previous two, no more. Each entry names its own controller, tuning, comfort limits and QA files, so a version is frozen by never editing its files. Older iterations drop off the list (their folders can then be deleted).",
   "max_iterations": 3,
-  "default": "v2",
+  "default": "v3",
   "versions": [
     {
       "id": "v1-wings",
@@ -35,6 +35,20 @@
       "limits": "res://data/v2/comfort_limits.json",
       "scenarios": "res://data/v2/qa_scenarios.json",
       "autopilot": "res://src/qa/autopilots/v2_autopilot.gd"
+    },
+    {
+      "id": "v3",
+      "iteration": 3,
+      "label": "v3 RC bird: arms roll, head points the nose",
+      "controller": "res://src/versions/v3/v3_controller.gd",
+      "tuning": "res://data/v3/flight_tuning.json",
+      "variant": "",
+      "limits": "res://data/v3/comfort_limits.json",
+      "scenarios": "res://data/v3/qa_scenarios.json",
+      "autopilot": "res://src/qa/autopilots/v3_autopilot.gd",
+      "qa_input": "pose",
+      "control_spec": "res://data/v3/control_spec.json",
+      "canary_controller": "res://src/qa/canaries/v3_canary_controller.gd"
     }
   ]
 }
