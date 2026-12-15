@@ -4,8 +4,8 @@
     blender --background --factory-startup --python tools/blender/render_previews.py -- <model.glb> <out_dir>
 
 Views are named after design/qa-shots-checklist.md style: a fixed set, same
-cameras every run, so two runs can be compared image to image. Lighting has a
-strong rim light on purpose: a near-black bird disappears without one.
+cameras every run, so two runs can be compared image to image. Lighting matches the
+style's scene look (one warm sun, sky ambient), not a studio rig.
 """
 import math
 import os
@@ -47,21 +47,21 @@ def setup_scene():
     sc.render.resolution_y = 640
     sc.render.film_transparent = False
     sc.view_settings.view_transform = "Standard"
+    # Scene look of art style A (faceted low-poly): one warm sun plus sky/ground ambient, no post.
     world = bpy.data.worlds.new("W")
     world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.55, 0.6, 0.66, 1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.6
+    srgb = lambda h: tuple((((int(h[i:i + 2], 16) / 255) + 0.055) / 1.055) ** 2.4 for i in (1, 3, 5)) + (1.0,)
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = srgb("#8fa9cc")
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.9
     sc.world = world
-    for name, loc, energy, size in (("Key", (1.2, -1.0, 1.6), 150, 0.8),
-                                    ("Rim", (-0.8, 1.4, 0.9), 40, 0.5),
-                                    ("Fill", (-1.4, -1.2, 0.2), 40, 1.5)):
-        ld = bpy.data.lights.new(name, "AREA")
-        ld.energy = energy
-        ld.size = size
-        lo = bpy.data.objects.new(name, ld)
-        lo.location = loc
-        sc.collection.objects.link(lo)
-        look_at(lo, (0, 0, 0))
+    sun = bpy.data.lights.new("Sun", "SUN")
+    sun.energy = 3.2
+    sun.color = srgb("#fff1d6")[:3]
+    sun.angle = 0.05
+    so = bpy.data.objects.new("Sun", sun)
+    so.location = (1.0, -0.8, 1.6)
+    sc.collection.objects.link(so)
+    look_at(so, (0, 0, 0))
     cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
     cam.data.clip_start = 0.01
     sc.collection.objects.link(cam)

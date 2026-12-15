@@ -151,7 +151,7 @@ def wing_z(spec, x):
 
 
 def build_parts(spec):
-    FEATHER, KERATIN = 0, 1
+    FEATHER, KERATIN, EYE = 0, 1, 2
     body, head, beak = Part(), Part(), Part()
 
     def body_w(y):
@@ -221,7 +221,7 @@ def build_parts(spec):
          lambda y: {"head": 0.5, "neck": 0.5} if y > -0.08 else {"head": 1.0}, FEATHER)
     e = hd["eye"]
     for sx in (1, -1):
-        ico(head, (sx * e["pos"][0], e["pos"][1], e["pos"][2]), e["radius"], {"head": 1.0}, KERATIN)
+        ico(head, (sx * e["pos"][0], e["pos"][1], e["pos"][2]), e["radius"], {"head": 1.0}, EYE)
     nb = hd["nasal_bristles"]
     bs = []
     for y, wf in ((nb["y_start"], 0.6), (0.5 * (nb["y_start"] + nb["y_end"]), 1.0), (nb["y_end"], 1.0)):
@@ -317,7 +317,7 @@ def build(spec, out_path):
     bsdf.inputs["Roughness"].default_value = look["material"]["roughness"]
     bsdf.inputs["Metallic"].default_value = look["material"]["metallic"]
     srgb_to_lin = lambda c: ((c + 0.055) / 1.055) ** 2.4 if c > 0.04045 else c / 12.92
-    palette = [tuple(srgb_to_lin(c) for c in look["palette_srgb"][k]) + (1.0,) for k in ("feather", "keratin")]
+    palette = [tuple(srgb_to_lin(c) for c in look["palette_srgb"][k]) + (1.0,) for k in ("feather", "keratin", "eye")]
 
     layout = bone_layout(spec)
     arm_data = bpy.data.armatures.new("CrowRig")

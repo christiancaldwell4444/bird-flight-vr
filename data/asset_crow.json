@@ -1,7 +1,7 @@
 {
   "_doc": "Crow asset spec: the brief for tools/blender/build_crow.py and the limits for tools/blender/asset_lint.py. Blender space, metres: the crow faces -Y, +Z is up, +X is its left. Anatomy is an American crow (Cornell All About Birds: length 40-53 cm, wingspan 85-100 cm, 316-620 g).",
   "id": "crow",
-  "version": 1,
+  "version": 2,
   "output": "assets/characters/crow/crow.glb",
 
   "budget": {
@@ -25,7 +25,7 @@
 
   "identity_features": {
     "_why": "What makes the silhouette read as a crow rather than a generic bird, each checked by name in the lint.",
-    "all_black": "blue-black feathers, near-black beak and legs; no colour accents",
+    "all_black": "blue-black feathers, near-black beak and legs; only the small eyes are light",
     "stout_straight_beak": "thick at the base, only the tip curves down",
     "nasal_bristles": "feathered wedge covering the top of the beak base",
     "fingered_primaries": "five splayed primary feathers at each wing tip",
@@ -36,8 +36,9 @@
   "look": {
     "_why": "Rules that hold for every style family the art-style thread is weighing: one material, colour from vertex colours (no textures, no UVs), no transparency. Blue-black rather than pure black so form stays readable. Shading is the last, switchable build step.",
     "material": {"name": "Crow", "roughness": 0.6, "metallic": 0.0},
-    "palette_srgb": {"feather": [0.114, 0.122, 0.180], "keratin": [0.075, 0.078, 0.098]},
-    "shading": {"mode": "smooth_by_angle", "angle_deg": 50, "_modes": "smooth_by_angle | flat"}
+    "palette_srgb": {"feather": [0.114, 0.122, 0.180], "keratin": [0.090, 0.090, 0.114], "eye": [0.847, 0.788, 0.627]},
+    "_palette": "Art style A (faceted low-poly), from the art-style thread 2026-12-15: feather #1d1f2e, beak and legs #17171d, eye #d8c9a0 (a pale eye reads in the headset).",
+    "shading": {"mode": "flat", "angle_deg": 50, "_modes": "smooth_by_angle | flat"}
   },
 
   "body": {

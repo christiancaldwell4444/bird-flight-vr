@@ -184,21 +184,36 @@ def main():
           spec["identity_features"]["fingered_primaries"])
 
     # Colour: all black, carried by vertex colours (COLOR_0, linear) times the material colour.
-    lum_max = 0.0
+    # Measured by surface area, so the vertex count of a shading mode cannot sway it.
+    area_light = area_all = 0.0
     no_colour = 0
     for mesh in gltf["meshes"]:
         for p in mesh["primitives"]:
             mat = gltf["materials"][p["material"]] if "material" in p else {}
             f = mat.get("pbrMetallicRoughness", {}).get("baseColorFactor", [1, 1, 1, 1])
-            cols = accessor(gltf, binv, p["attributes"]["COLOR_0"]) if "COLOR_0" in p["attributes"] else None
-            if cols is None:
+            pos = accessor(gltf, binv, p["attributes"]["POSITION"])
+            idx = accessor(gltf, binv, p["indices"])
+            if "COLOR_0" not in p["attributes"]:
                 no_colour += 1
-                cols = [(1.0, 1.0, 1.0)]
-            for c in cols:
+                cols = [(1.0, 1.0, 1.0)] * len(pos)
+            else:
+                cols = accessor(gltf, binv, p["attributes"]["COLOR_0"])
+            for t in range(0, len(idx), 3):
+                tri = [idx[t + k] for k in range(3)]
+                pa, pb, pc = (pos[i] for i in tri)
+                u = [pb[k] - pa[k] for k in range(3)]
+                v = [pc[k] - pa[k] for k in range(3)]
+                cr = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+                area = math.sqrt(sum(c * c for c in cr)) * 0.5
+                c = [sum(cols[i][k] for i in tri) / 3 for k in range(3)]
                 lum = 0.2126 * c[0] * f[0] + 0.7152 * c[1] * f[1] + 0.0722 * c[2] * f[2]
-                lum_max = max(lum_max, lum)
+                area_all += area
+                if lum > 0.02:
+                    area_light += area
     check("vertex_colours", no_colour == 0, "%d primitives without COLOR_0" % no_colour, 0, spec["look"]["_why"])
-    check("near_black", lum_max <= 0.02, round(lum_max, 4), 0.02, spec["identity_features"]["all_black"])
+    light = area_light / max(area_all, 1e-12)
+    check("near_black", light <= 0.01, "%.2f%% of surface light" % (100 * light), "at most 1% (the eyes)",
+          spec["identity_features"]["all_black"])
 
     # Animations
     anims = {an["name"]: an for an in gltf.get("animations", [])}

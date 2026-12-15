@@ -15,9 +15,9 @@ header{max-width:1240px;margin:0 auto;padding:20px 16px 8px;display:flex;flex-wr
 h1{font:700 clamp(28px,4vw,44px)/1.05 "Space Grotesk",sans-serif;margin:0}
 header p{margin:0;color:var(--muted)}
 main{max-width:1240px;margin:0 auto;padding:0 16px 32px}
-#stage{position:relative;height:min(62vh,640px);min-height:340px;border-radius:14px;overflow:hidden;background:var(--sky)}
+#stage{position:relative;height:min(62vh,640px);min-height:340px;border-radius:14px;overflow:hidden;background:linear-gradient(#5f8fcf,#e6dcc8)}
 #stage canvas{display:block;width:100%;height:100%;touch-action:none}
-#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted)}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:#fff}
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
 button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -42,7 +42,7 @@ small{color:var(--muted)}
 <div class="bar" id="poses"></div>
 <div class="facts" id="facts"></div>
 <details><summary id="lintsum">Automated checks</summary><div class="scroll"><table id="lint"></table></div></details>
-<small>Drag to turn, scroll or pinch to zoom. Built by tools/asset.sh from data/asset___ID__.json; lighting here is a neutral review rig, not the game's.</small>
+<small>Drag to turn, scroll or pinch to zoom. Built by tools/asset.sh from data/asset___ID__.json; lighting follows the chosen style's scene look (warm sun, sky and grass ambient).</small>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -80,9 +80,9 @@ controls.target.set(0, 0, 0);
 controls.enableDamping = true;
 controls.autoRotate = true;
 controls.autoRotateSpeed = 1.2;
-scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x3a3428, 0.9));
-const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(1.2, 1.6, 1.0); scene.add(key);
-const rim = new THREE.DirectionalLight(0xbfd4ff, 1.0); rim.position.set(-0.8, 0.9, -1.4); scene.add(rim);
+// Scene look of art style A: one warm sun plus sky/ground ambient.
+scene.add(new THREE.HemisphereLight(0x5f8fcf, 0x5c7a47, 1.1));
+const sun = new THREE.DirectionalLight(0xfff1d6, 2.2); sun.position.set(1.0, 1.6, 0.8); scene.add(sun);
 const ground = new THREE.Mesh(new THREE.CircleGeometry(0.32, 48), new THREE.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 0.08}));
 ground.rotation.x = -Math.PI / 2; ground.position.y = -0.105; scene.add(ground);
 
