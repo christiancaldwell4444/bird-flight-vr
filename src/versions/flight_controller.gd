@@ -11,7 +11,8 @@ extends RefCounted
 ## or dropped without touching the rest of the game.
 ##
 ## Raw input dictionary passed to step():
-##   head, left, right : Transform3D in XROrigin3D space (the rig only yaws)
+##   head, left, right : Transform3D in body space: -Z is where the player
+##                       faces (src/player/body_frame.gd)
 ##   lt, rt            : trigger values 0..1
 ##   tracked           : bool, both hands tracked
 ##   intent            : optional Dictionary that bypasses pose reading
@@ -69,6 +70,21 @@ func launch_hint() -> String:
 ## Starts the bird flying straight ahead at speed (QA set-ups only).
 func start_flying(_speed: float) -> void:
 	perched = false
+
+
+## On a perch: turns the bird's front by d radians (+ = left) as the player
+## turns. Version models keep the heading themselves.
+func turn_on_perch(d: float) -> void:
+	heading += d
+	var m: Variant = get("model")
+	if m is Object:
+		m.set("heading", heading)
+
+
+## Takes over the full flight state of another controller of the same iteration
+## (instant mid-air variant switch). False if this version cannot.
+func adopt(_other: FlightController) -> bool:
+	return false
 
 
 ## Makes where the player looks now their "forward" (versions whose head
