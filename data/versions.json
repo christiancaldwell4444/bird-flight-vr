@@ -1,30 +1,8 @@
 {
-  "_note": "Playable versions in this build, shown in this order in the in-game list. Rule (Luna, 2026-12-14): every build holds the current iteration plus the previous two, no more. Each entry names its own controller, tuning, comfort limits and QA files, so a version is frozen by never editing its files. Older iterations drop off the list (their folders can then be deleted).",
+  "_note": "Playable versions in this build, shown in this order in the in-game list. Rule (Luna, 2026-12-14): every build holds the current iteration plus the previous two, no more. Each entry names its own controller, tuning, comfort limits and QA files, so a version is frozen by never editing its files. Older iterations drop off the list (their folders can then be deleted). Entries of the same iteration are variants: switching between them is instant in mid-air. 'card' is the controls card shown on the perch.",
   "max_iterations": 3,
-  "default": "v3",
+  "default": "v4-a",
   "versions": [
-    {
-      "id": "v1-wings",
-      "iteration": 1,
-      "label": "v1 A: arms steer, flap",
-      "controller": "res://src/versions/v1/v1_controller.gd",
-      "tuning": "res://data/v1/flight_tuning.json",
-      "variant": "wings",
-      "limits": "res://data/v1/comfort_limits.json",
-      "scenarios": "res://data/v1/qa_scenarios.json",
-      "autopilot": "res://src/qa/autopilots/v1_autopilot.gd"
-    },
-    {
-      "id": "v1-head",
-      "iteration": 1,
-      "label": "v1 B: head steers, flap",
-      "controller": "res://src/versions/v1/v1_controller.gd",
-      "tuning": "res://data/v1/flight_tuning.json",
-      "variant": "gaze",
-      "limits": "res://data/v1/comfort_limits.json",
-      "scenarios": "",
-      "autopilot": "res://src/qa/autopilots/v1_autopilot.gd"
-    },
     {
       "id": "v2",
       "iteration": 2,
@@ -34,7 +12,15 @@
       "variant": "",
       "limits": "res://data/v2/comfort_limits.json",
       "scenarios": "res://data/v2/qa_scenarios.json",
-      "autopilot": "res://src/qa/autopilots/v2_autopilot.gd"
+      "autopilot": "res://src/qa/autopilots/v2_autopilot.gd",
+      "card": [
+        "Right trigger: fly where you look",
+        "Left trigger: glide",
+        "Arm tilt + head turn: steer together",
+        "Look up / down: climb / dive",
+        "Arms wide: brake and hover",
+        "Arms down: hover"
+      ]
     },
     {
       "id": "v3",
@@ -48,7 +34,81 @@
       "autopilot": "res://src/qa/autopilots/v3_autopilot.gd",
       "qa_input": "pose",
       "control_spec": "res://data/v3/control_spec.json",
-      "canary_controller": "res://src/qa/canaries/v3_canary_controller.gd"
+      "canary_controller": "res://src/qa/canaries/v3_canary_controller.gd",
+      "card": [
+        "Right trigger: fly forward",
+        "Left trigger: glide (hold)",
+        "Arm tilt: bank, turns you at any speed",
+        "Head: points the nose, slowly",
+        "Arms wide: brake and hover",
+        "Arms down: hover"
+      ]
+    },
+    {
+      "id": "v4-a",
+      "label": "v4-A Lift turn: hold left trigger to glide",
+      "variant": "lift_turn",
+      "scenarios": "res://data/v4/qa_scenarios_a.json",
+      "control_spec": "res://data/v4/control_spec_a.json",
+      "card": [
+        "Right trigger: fly forward",
+        "Left trigger: glide (hold)",
+        "Arm tilt: bank, curves your path, needs speed",
+        "Head: points the nose, slowly",
+        "Arms wide: brake and hover",
+        "Arms down: hover"
+      ],
+      "iteration": 4,
+      "controller": "res://src/versions/v4/v4_controller.gd",
+      "tuning": "res://data/v4/flight_tuning.json",
+      "limits": "res://data/v4/comfort_limits.json",
+      "autopilot": "res://src/qa/autopilots/v4_autopilot.gd",
+      "qa_input": "pose",
+      "canary_controller": "res://src/qa/canaries/v4_canary_controller.gd"
+    },
+    {
+      "id": "v4-b",
+      "label": "v4-B Glide by default: left trigger brakes",
+      "variant": "glide_default",
+      "scenarios": "res://data/v4/qa_scenarios_b.json",
+      "control_spec": "res://data/v4/control_spec_b.json",
+      "card": [
+        "Right trigger: fly forward",
+        "Left trigger: AIR BRAKE",
+        "Arm tilt: bank, curves your path, needs speed",
+        "Head: points the nose, slowly",
+        "Arms out: glide, height holds",
+        "Arms down: hover"
+      ],
+      "iteration": 4,
+      "controller": "res://src/versions/v4/v4_controller.gd",
+      "tuning": "res://data/v4/flight_tuning.json",
+      "limits": "res://data/v4/comfort_limits.json",
+      "autopilot": "res://src/qa/autopilots/v4_autopilot.gd",
+      "qa_input": "pose",
+      "canary_controller": "res://src/qa/canaries/v4_canary_controller.gd"
+    },
+    {
+      "id": "v4-c",
+      "label": "v4-C True glide: real gravity and lift",
+      "variant": "true_glide",
+      "scenarios": "res://data/v4/qa_scenarios_c.json",
+      "control_spec": "res://data/v4/control_spec_c.json",
+      "card": [
+        "Right trigger: flap to gain speed and height",
+        "Left trigger: AIR BRAKE",
+        "Arm tilt: bank, curves your path, needs speed",
+        "Look down: trade height for speed",
+        "Look up: trade speed for height",
+        "Arms down: hover"
+      ],
+      "iteration": 4,
+      "controller": "res://src/versions/v4/v4_controller.gd",
+      "tuning": "res://data/v4/flight_tuning.json",
+      "limits": "res://data/v4/comfort_limits.json",
+      "autopilot": "res://src/qa/autopilots/v4_autopilot.gd",
+      "qa_input": "pose",
+      "canary_controller": "res://src/qa/canaries/v4_canary_controller.gd"
     }
   ]
 }

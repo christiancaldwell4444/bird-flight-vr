@@ -1,0 +1,514 @@
+{
+  "_note": "v4-B pilot tasks; format as data/v3/qa_scenarios.json. Bodies 1-5 stand 1 m off the tracking origin facing 0, 90, 180, 270 and 135 degrees. B and C glide without the left trigger; there it is the air brake.",
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "scenarios": [
+    {
+      "name": "launch",
+      "tests": "right trigger launches from the perch, mostly forward and slightly up",
+      "steps": [
+        {
+          "dur": 1.0,
+          "arms": "out",
+          "spread": 0.5
+        },
+        {
+          "dur": 3.0,
+          "arms": "out",
+          "spread": 0.5,
+          "rt": 1
+        }
+      ],
+      "windows": [
+        {
+          "name": "climb_while_launching",
+          "from": 1.5,
+          "to": 4.0,
+          "metric": "climb_rate",
+          "min": 0.5,
+          "max": 6.0
+        }
+      ],
+      "expect": {
+        "launched_within_s": 1.1,
+        "no_crash": true,
+        "launch_towards_gaze_deg": 10
+      }
+    },
+    {
+      "name": "hover_hold",
+      "tests": "arms down by the sides, head forward: perfectly still, no turning (neutral pose)",
+      "start": {
+        "pos": [
+          0,
+          300,
+          400
+        ],
+        "heading_deg": 0,
+        "speed": 0
+      },
+      "steps": [
+        {
+          "dur": 10,
+          "arms": "down"
+        }
+      ],
+      "windows": [
+        {
+          "name": "drift_m",
+          "from": 0,
+          "to": 10,
+          "metric": "drift_horizontal",
+          "max": 0.05
+        },
+        {
+          "name": "height_drift",
+          "from": 0,
+          "to": 10,
+          "metric": "height_change_abs",
+          "max": 0.05
+        },
+        {
+          "name": "yaw_peak",
+          "from": 0,
+          "to": 10,
+          "metric": "yaw_rate_peak_deg",
+          "max": 0.0
+        }
+      ],
+      "expect": {
+        "no_crash": true
+      }
+    },
+    {
+      "name": "neutral_stop",
+      "tests": "drop the arms at 15 m/s: stops within 4 s without turning",
+      "start": {
+        "pos": [
+          0,
+          300,
+          400
+        ],
+        "heading_deg": 0,
+        "speed": 15
+      },
+      "steps": [
+        {
+          "dur": 6,
+          "arms": "down"
+        }
+      ],
+      "windows": [
+        {
+          "name": "speed_at_4s",
+          "from": 3.95,
+          "to": 4.0,
+          "metric": "speed_end",
+          "max": 0.5
+        },
+        {
+          "name": "yaw_peak",
+          "from": 0,
+          "to": 6,
+          "metric": "yaw_rate_peak_deg",
+          "max": 0.0
+        }
+      ],
+      "expect": {
+        "no_crash": true
+      }
+    },
+    {
+      "name": "brake_hover",
+      "tests": "left trigger (air brake) from 25 m/s: slows down to a hover",
+      "start": {
+        "pos": [
+          0,
+          300,
+          400
+        ],
+        "heading_deg": 0,
+        "speed": 25
+      },
+      "steps": [
+        {
+          "dur": 6,
+          "arms": "out",
+          "spread": 1.0,
+          "lt": 1
+        }
+      ],
+      "windows": [
+        {
+          "name": "speed_at_5s",
+          "from": 4.95,
+          "to": 5.0,
+          "metric": "speed_end",
+          "max": 1.0
+        },
+        {
+          "name": "heading_change",
+          "from": 0,
+          "to": 6,
+          "metric": "heading_change_deg",
+          "max": 1.0
+        }
+      ],
+      "expect": {
+        "no_crash": true
+      }
+    },
+    {
+      "name": "level_cruise",
+      "tests": "arms out, no triggers, head forward for 10 s: glides straight and level",
+      "start": {
+        "pos": [
+          0,
+          300,
+          400
+        ],
+        "heading_deg": 0,
+        "speed": 15
+      },
+      "steps": [
+        {
+          "dur": 10,
+          "arms": "out",
+          "spread": 1.0
+        }
+      ],
+      "windows": [
+        {
+          "name": "heading_change",
+          "from": 0,
+          "to": 10,
+          "metric": "heading_change_deg",
+          "max": 1.0
+        },
+        {
+          "name": "height_change",
+          "from": 0,
+          "to": 10,
+          "metric": "height_change_abs",
+          "max": 1.0
+        }
+      ],
+      "expect": {
+        "no_crash": true
+      }
+    },
+    {
+      "name": "turn_180",
+      "tests": "banked 180 at cruise: arms tilted 20 degrees, gliding",
+      "start": {
+        "pos": [
+          0,
+          300,
+          400
+        ],
+        "heading_deg": 0,
+        "speed": 15
+      },
+      "steps": [
+        {
+          "dur": 14,
+          "arms": "out",
+          "spread": 1.0,
+          "arm_deg": 20
+        }
+      ],
+      "windows": [
+        {
+          "name": "time_to_180_s",
+          "from": 0,
+          "to": 14,
+          "metric": "time_to_heading_180",
+          "min": 6.0,
+          "max": 11.0
+        },
+        {
+          "name": "turn_radius_m",
+          "from": 2,
+          "to": 8,
+          "metric": "turn_radius",
+          "min": 25,
+          "max": 60
+        },
+        {
+          "name": "height_change",
+          "from": 0,
+          "to": 9,
+          "metric": "height_change_abs",
+          "max": 2.0
+        }
+      ],
+      "expect": {
+        "no_crash": true
+      }
+    },
+    {
+      "name": "level_climb",
+      "tests": "level nose, right trigger: climbs gently while speeding up (thrust 30 degrees up) (steady climb, 8-12 s)",
+      "start": {
+        "pos": [
+          0,
+          300,
+          400
+        ],
+        "heading_deg": 0,
+        "speed": 15
+      },
+      "steps": [
+        {
+          "dur": 12,
+          "arms": "out",
+          "spread": 0.5,
+          "rt": 1
+        }
+      ],
+      "windows": [
+        {
+          "name": "climb",
+          "from": 8,
+          "to": 12,
+          "metric": "climb_rate",
+          "min": 1.5,
+          "max": 5.0
+        }
+      ],
+      "expect": {
+        "no_crash": true
+      }
+    },
+    {
+      "name": "full_climb",
+      "tests": "look up 60 degrees with the right trigger: climbs, but a swoop must beat it (steady climb, 8-12 s)",
+      "start": {
+        "pos": [
+          0,
+          300,
+          400
+        ],
+        "heading_deg": 0,
+        "speed": 15
+      },
+      "steps": [
+        {
+          "dur": 12,
+          "arms": "out",
+          "spread": 0.5,
+          "rt": 1,
+          "head_pitch_deg": 60
+        }
+      ],
+      "windows": [
+        {
+          "name": "climb",
+          "from": 8,
+          "to": 12,
+          "metric": "climb_rate"
+        }
+      ],
+      "expect": {
+        "no_crash": true
+      }
+    },
+    {
+      "name": "dive_pullout",
+      "tests": "look straight down gliding with wings tucked, then look up with thrust: fast dive and a clean pull-out",
+      "start": {
+        "pos": [
+          0,
+          420,
+          400
+        ],
+        "heading_deg": 0,
+        "speed": 15
+      },
+      "steps": [
+        {
+          "dur": 5,
+          "arms": "out",
+          "spread": 0.2,
+          "head_pitch_deg": -75
+        },
+        {
+          "dur": 5,
+          "arms": "out",
+          "spread": 0.5,
+          "rt": 1,
+          "head_pitch_deg": 40
+        }
+      ],
+      "windows": [
+        {
+          "name": "descent_max",
+          "from": 0,
+          "to": 5,
+          "metric": "descent_max",
+          "min": 55
+        },
+        {
+          "name": "climb_after",
+          "from": 8.5,
+          "to": 10,
+          "metric": "climb_rate",
+          "min": 1.0
+        }
+      ],
+      "expect": {
+        "no_crash": true
+      }
+    },
+    {
+      "name": "swoop_climb",
+      "tests": "dive for speed, then look up with both triggers: the best way up",
+      "start": {
+        "pos": [
+          0,
+          420,
+          400
+        ],
+        "heading_deg": 0,
+        "speed": 15
+      },
+      "steps": [
+        {
+          "dur": 3,
+          "arms": "out",
+          "spread": 0.2,
+          "head_pitch_deg": -60
+        },
+        {
+          "dur": 6,
+          "arms": "out",
+          "spread": 0.5,
+          "rt": 1,
+          "head_pitch_deg": 50
+        }
+      ],
+      "windows": [
+        {
+          "name": "climb",
+          "from": 4,
+          "to": 9,
+          "metric": "climb_rate"
+        }
+      ],
+      "expect": {
+        "swoop_gain_min": 40,
+        "no_crash": true
+      }
+    },
+    {
+      "name": "crash_respawn",
+      "tests": "flying into a wall fades to black and respawns on the perch",
+      "start": {
+        "pos": [
+          0,
+          40,
+          -330
+        ],
+        "heading_deg": 90,
+        "speed": 15
+      },
+      "steps": [
+        {
+          "dur": 6,
+          "arms": "out",
+          "spread": 0.5,
+          "rt": 1
+        }
+      ],
+      "expect": {
+        "crash_expected": true,
+        "respawned_perched": true
+      }
+    },
+    {
+      "name": "variant_switch",
+      "tests": "switching A, B and C in a banked glide: nothing jumps, comfort holds",
+      "start": {
+        "pos": [
+          0,
+          300,
+          400
+        ],
+        "heading_deg": 0,
+        "speed": 18
+      },
+      "steps": [
+        {
+          "dur": 1.5,
+          "arms": "out",
+          "spread": 0.7,
+          "arm_deg": 15
+        },
+        {
+          "dur": 2.0,
+          "arms": "out",
+          "spread": 0.7,
+          "arm_deg": 15,
+          "rt": 0.5,
+          "version": "v4-a"
+        },
+        {
+          "dur": 2.0,
+          "arms": "out",
+          "spread": 0.7,
+          "arm_deg": 15,
+          "rt": 0.5,
+          "version": "v4-b"
+        },
+        {
+          "dur": 2.0,
+          "arms": "out",
+          "spread": 0.7,
+          "arm_deg": 15,
+          "rt": 0.5,
+          "version": "v4-c"
+        },
+        {
+          "dur": 2.0,
+          "arms": "out",
+          "spread": 0.7,
+          "arm_deg": 15,
+          "rt": 0.5,
+          "version": "v4-a"
+        }
+      ],
+      "expect": {
+        "continuous": true,
+        "no_crash": true
+      }
+    },
+    {
+      "name": "course",
+      "tests": "the whole ring course flown by a pose-driven pilot within the comfort limits",
+      "steps": [
+        {
+          "dur": 300,
+          "autopilot": true
+        }
+      ],
+      "expect": {
+        "rings_min": 12,
+        "no_crash": true
+      }
+    }
+  ],
+  "relations": [
+    {
+      "name": "swoop_vs_full_climb",
+      "tests": "a swoop climbs faster than a full climb",
+      "a": "swoop_climb.climb",
+      "b": "full_climb.climb",
+      "min_ratio": 1.5
+    }
+  ]
+}

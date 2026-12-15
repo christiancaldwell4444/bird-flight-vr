@@ -7,10 +7,6 @@ extends RefCounted
 ## Each version names its own files in data/versions.json, so tuning one
 ## version can never change another.
 
-const V1_TUNING := "res://data/v1/flight_tuning.json"
-const V1_LIMITS := "res://data/v1/comfort_limits.json"
-
-
 ## Parsed JSON file as a Dictionary.
 static func read(path: String) -> Dictionary:
 	var f := FileAccess.open(path, FileAccess.READ)
@@ -31,12 +27,3 @@ static func load_cfg(path: String, variant_name: String = "") -> Dictionary:
 		out.merge(t["variants"][variant_name], true)
 	out["name"] = variant_name
 	return out
-
-
-## v1 helpers, kept so v1's own tests read exactly what they read before.
-static func variant(variant_name: String = "") -> Dictionary:
-	return load_cfg(V1_TUNING, variant_name)
-
-
-static func limits() -> Dictionary:
-	return read(V1_LIMITS)
