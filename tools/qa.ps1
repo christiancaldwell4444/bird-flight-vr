@@ -41,7 +41,7 @@ if (-not $SkipShots) {
   Write-Host "== Screenshots"
   & $godot --path $root --xr-mode off --resolution 1280x720 res://src/qa/shots.tscn 2>&1 | Tee-Object "$out\shots.log" | Out-Null
   $shots = Get-ChildItem "$out\shots" -Filter *.png -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt $start }
-  $stages["shots"] = ($shots.Count -ge 7)
+  $stages["shots"] = ($shots.Count -ge 8)
   Write-Host ("   {0} shots" -f $shots.Count)
 }
 

@@ -15,7 +15,8 @@ const DIR := "user://sessions"
 const EVERY := 3
 const POSE_KEYS := ["head", "left", "right"]
 const CTL_KEYS := ["arm_deg", "arm_trim_deg", "head_pitch_deg", "head_yaw_deg", "bank_target_deg",
-	"pitch_target_deg", "rudder_deg_s", "wing", "rest", "thrust", "brake", "glide", "bank_deg", "nose_pitch_deg"]
+	"pitch_target_deg", "rudder_deg_s", "wing", "rest", "thrust", "brake", "glide", "bank_deg", "nose_pitch_deg",
+	"slip_deg", "path_turn_deg", "lift_available", "g_load"]
 
 var file: FileAccess
 var path := ""
@@ -39,11 +40,13 @@ func start(mode: String) -> void:
 			cols.append("%s_%s" % [k, a])
 	cols.append_array(PackedStringArray(CTL_KEYS))
 	cols.append_array(PackedStringArray(["x", "y", "z", "speed", "vertical_speed", "heading_deg", "yaw_rate_deg",
-		"tangential_accel", "perched", "rings", "crash_state", "vignette", "altitude"]))
+		"tangential_accel", "perched", "rings", "crash_state", "vignette", "altitude",
+		"facing_deg"]))
 	file.store_line(",".join(cols))
 
 
-## One tick from the rig: its raw input and the controller's state.
+## One tick from the rig: its input (poses in body space from iteration 4 on;
+## facing_deg = the way the player physically faced in tracking space) and the controller's state.
 func log_tick(rig: BirdRig, input: Dictionary, dt: float) -> void:
 	_t += dt
 	_n += 1
@@ -65,7 +68,7 @@ func log_tick(rig: BirdRig, input: Dictionary, dt: float) -> void:
 		str(snappedf(float(d["heading_deg"]), 0.01)), str(snappedf(float(d["yaw_rate_deg"]), 0.01)),
 		str(snappedf(rig._tangential, 0.01)), "1" if rig.controller.perched else "0",
 		str(rig.course.next_ring if rig.course else 0), rig.crash_state, str(snappedf(rig.vignette_radius, 0.01)),
-		str(snappedf(rig.altitude, 0.1))]))
+		str(snappedf(rig.altitude, 0.1)), str(snappedf(rad_to_deg(rig.frame.yaw), 0.1))]))
 	file.store_line(",".join(vals))
 	_since_flush += dt * EVERY
 	if _since_flush >= 2.0:

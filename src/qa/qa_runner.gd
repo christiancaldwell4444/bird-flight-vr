@@ -129,7 +129,7 @@ func _arg(key: String) -> String:
 	return ""
 
 
-const STEP_KEYS := ["dur", "flap_every", "autopilot"]
+const STEP_KEYS := ["dur", "flap_every", "autopilot", "version"]
 
 
 func _play(e: Dictionary, s: Dictionary, limits: Dictionary, sd: int = 1, pose_mode: bool = false) -> Dictionary:
@@ -142,13 +142,15 @@ func _play(e: Dictionary, s: Dictionary, limits: Dictionary, sd: int = 1, pose_m
 	var puppet: PosePuppet = PosePuppet.new(sd) if pose_mode else null
 	var pt := 0.0
 	if pose_mode:
+		# Each body stands 1 m off the tracking origin, facing its own way.
+		ControlHarness.place_puppet(puppet, sd)
 		# Perch first like a player: spread the arms once (span calibration),
 		# then stand facing forward (the version captures the neutral head).
 		if s.has("start"):
 			var st0: Dictionary = s["start"]
-			bird.global_position = Course.vec(st0["pos"]) - Vector3(0, 1.6, 0)
-			bird.controller.perch(deg_to_rad(float(st0["heading_deg"])))
-			bird.global_basis = Basis(Vector3.UP, bird.controller.heading)
+			bird.place(Course.vec(st0["pos"]), deg_to_rad(float(st0["heading_deg"])))
+		else:
+			bird.respawn(true)
 		for i in int(1.0 / dt):
 			var cal := {"arms": "out", "spread": 1.0} if pt < 0.4 else {"arms": "down"}
 			bird.bot_pose = puppet.input(cal, pt)
@@ -157,9 +159,7 @@ func _play(e: Dictionary, s: Dictionary, limits: Dictionary, sd: int = 1, pose_m
 	if s.has("start"):
 		var st: Dictionary = s["start"]
 		if not pose_mode:
-			bird.global_position = Course.vec(st["pos"]) - Vector3(0, 1.6, 0)
-			bird.controller.perch(deg_to_rad(float(st["heading_deg"])))
-			bird.global_basis = Basis(Vector3.UP, bird.controller.heading)
+			bird.place(Course.vec(st["pos"]), deg_to_rad(float(st["heading_deg"])))
 		if st.has("speed"):
 			bird.controller.start_flying(float(st["speed"]))
 	bird.recording = true
@@ -173,6 +173,8 @@ func _play(e: Dictionary, s: Dictionary, limits: Dictionary, sd: int = 1, pose_m
 		var every := float(step.get("flap_every", 0.0))
 		var since_flap := 1e9
 		var end_t := t + dur
+		if step.has("version") and step["version"] != bird.version_id:
+			bird.switch_version(step["version"])
 		while t < end_t:
 			var intent: Dictionary
 			if pose_mode:
@@ -319,6 +321,28 @@ func _expect(e: Dictionary, rows: Array) -> Dictionary:
 				first = r["t"] - rows[0]["t"]
 				break
 		out["launched_within_s"] = _check(first >= 0.0 and first <= float(e["launched_within_s"]), first, e["launched_within_s"])
+	if e.has("launch_towards_gaze_deg"):
+		# Movement over the second after launch against where the player looked.
+		var off := 180.0
+		for i in rows.size() - 72:
+			if rows[i]["perched"] == 0:
+				var a: Dictionary = rows[i]
+				var b: Dictionary = rows[i + 72]
+				var go := rad_to_deg(Course.heading_to(Vector3(a["x"], 0, a["z"]), Vector3(b["x"], 0, b["z"])))
+				off = absf(wrapf(go - float(a["gaze_deg"]), -180.0, 180.0))
+				break
+		out["launch_towards_gaze_deg"] = _check(off <= float(e["launch_towards_gaze_deg"]), snappedf(off, 0.1), e["launch_towards_gaze_deg"])
+	if e.get("continuous", false):
+		# Between ticks: no jump in place, speed or heading.
+		var worst := 0.0
+		for i in range(1, rows.size()):
+			var a: Dictionary = rows[i - 1]
+			var b: Dictionary = rows[i]
+			var moved := Vector3(b["x"] - a["x"], b["y"] - a["y"], b["z"] - a["z"]).length()
+			worst = maxf(worst, absf(moved - b["speed"] * dt))
+			worst = maxf(worst, absf(b["speed"] - a["speed"]))
+			worst = maxf(worst, absf(wrapf(b["heading_deg"] - a["heading_deg"], -180.0, 180.0)))
+		out["continuous"] = _check(worst <= 1.0, snappedf(worst, 0.01), "<= 1 (m, m/s, deg) per tick")
 	if e.has("speed_range"):
 		var lo := INF
 		var hi := -INF
@@ -443,7 +467,7 @@ func _write_report(summary: Dictionary) -> void:
 			lines.append("")
 			lines.append("Key measurements (worst body):")
 			lines.append("")
-			for grp in ["harmony", "thrust geometry", "neutral hover", "neutral stop", "neutral cruise heading", "jitter", "continuity"]:
+			for grp in ["harmony", "thrust geometry", "facing", "energy", "glide", "switch", "neutral hover", "neutral stop", "neutral cruise heading", "jitter", "continuity"]:
 				var cs: Array = ctl["checks"].filter(func(c): return c["group"] == grp)
 				var names := {}
 				for c in cs:
@@ -452,6 +476,9 @@ func _write_report(summary: Dictionary) -> void:
 					var vals: Array = cs.filter(func(c): return c["name"] == nm)
 					var allok: bool = vals.all(func(c): return c["pass"])
 					var shown: Array = vals.map(func(c): return str(c["value"]))
+					if shown.size() > 5:
+						var nums: Array = vals.map(func(c): return float(c["value"]))
+						shown = ["%s to %s" % [str(nums.min()), str(nums.max())]]
 					lines.append("- %s: %s (want %s) %s" % [nm, ", ".join(PackedStringArray(shown)), str(vals[0]["want"]), "PASS" if allok else "FAIL"])
 			lines.append("")
 			lines.append("### Canaries (each planted defect must be caught)")

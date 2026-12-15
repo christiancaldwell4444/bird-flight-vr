@@ -6,9 +6,9 @@ extends SceneTree
 ## sessions/scan.md in plain language: time flown per version, turning while
 ## the input was neutral, fighting the controls, inputs pinned at their limit,
 ## time inside dead zones, where the head's forward really sat, crashes and
-## comfort figures. For v3 it also replays the recorded poses through the
-## current input code ("human replay") and reports how far today's controls
-## differ from what the player got.
+## comfort figures, where the player physically faced, and how much turning
+## came from bank at low speed. It also replays the recorded poses through the
+## current default version ("human replay").
 ## Run: godot --headless --path . -s res://src/qa/session_scan.gd -- --dir=sessions
 
 var out := PackedStringArray()
@@ -125,16 +125,53 @@ func _scan_version(v: String, rows: Array, dt: float) -> void:
 	var hy: float = flying.map(func(r): return _f(r, "head_yaw_deg")).reduce(func(a, b): return a + b, 0.0) / flying.size()
 	var hp: float = flying.map(func(r): return _f(r, "head_pitch_deg")).reduce(func(a, b): return a + b, 0.0) / flying.size()
 	out.append("- Where the head sat on average, relative to forward: %.1f degrees %s, %.1f degrees %s." % [absf(hy), "left" if hy > 0 else "right", absf(hp), "up" if hp > 0 else "down"])
-	if v == "v3":
-		_replay(rows)
+	_facing(flying)
+	var slow := flying.filter(func(r): return _f(r, "speed") < 5.0 and absf(_f(r, "bank_deg")) > 5.0)
+	if slow.is_empty():
+		out.append("- Banked while slower than 5 m/s: never.")
+	else:
+		var most: float = slow.map(func(r): return absf(_f(r, "yaw_rate_deg"))).max()
+		var turned := 0.0
+		for r in slow:
+			turned += absf(_f(r, "yaw_rate_deg")) * dt
+		out.append("- Banked while slower than 5 m/s: %.0f s, turning up to %.0f deg/s and %.0f degrees in total (a glider at that speed would hardly turn)." % [slow.size() * dt, most, turned])
+	_replay(rows)
 
 
-## Human replay: feeds the recorded poses through today's v3 input code.
+## Yaw of a recorded head pose in its own space, degrees.
+static func _head_yaw(r: Dictionary) -> float:
+	var q := Quaternion(_f(r, "head_qx"), _f(r, "head_qy"), _f(r, "head_qz"), _f(r, "head_qw"))
+	return rad_to_deg(BodyFrame.facing(Transform3D(Basis(q), Vector3.ZERO)))
+
+
+func _facing(flying: Array) -> void:
+	var sx := 0.0
+	var sy := 0.0
+	for r in flying:
+		var a := deg_to_rad(_f(r, "facing_deg") if r.has("facing_deg") else _head_yaw(r))
+		sx += cos(a)
+		sy += sin(a)
+	var mean := rad_to_deg(atan2(sy, sx))
+	if flying[0].has("facing_deg"):
+		out.append("- You physically faced %.0f degrees from the headset's own zero direction; the game turned itself to match." % absf(mean))
+	else:
+		out.append("- You physically faced %.0f degrees from the direction this build called forward, so forward thrust pushed %s." % [absf(mean), "backwards" if absf(mean) > 120.0 else ("sideways" if absf(mean) > 45.0 else "roughly where you faced")])
+
+
+## Human replay: feeds the recorded poses and triggers through the default
+## version, facing fixed, and says what the same movements would now do.
 func _replay(rows: Array) -> void:
-	var c: FlightController = VersionRegistry.make_controller(VersionRegistry.entry("v3"))
+	var e := VersionRegistry.entry("")
+	var c: FlightController = VersionRegistry.make_controller(e)
 	c.perch(0.0)
-	var worst := {"bank_target_deg": 0.0, "pitch_target_deg": 0.0, "rudder_deg_s": 0.0}
+	var fr := BodyFrame.new()
+	var aligned := false
 	var prev_t := _f(rows[0], "t")
+	var flown := 0.0
+	var slow_turn := 0.0
+	var away := 0
+	var thrusting := 0
+	var slip := 0.0
 	for r in rows:
 		if r["tracked"] != "1":
 			continue
@@ -147,8 +184,24 @@ func _replay(rows: Array) -> void:
 		for k in ["head", "left", "right"]:
 			var q := Quaternion(_f(r, k + "_qx"), _f(r, k + "_qy"), _f(r, k + "_qz"), _f(r, k + "_qw"))
 			input[k] = Transform3D(Basis(q), Vector3(_f(r, k + "_px"), _f(r, k + "_py"), _f(r, k + "_pz")))
+		if not aligned:
+			fr.align(input["head"])
+			aligned = true
+		elif c.perched:
+			c.turn_on_perch(fr.follow(input["head"], 0.2, dt))
+		input = fr.to_body(input)
 		c.step(input, dt)
+		if c.perched:
+			continue
+		flown += dt
 		var d: Dictionary = c.debug_state()
-		for k in worst:
-			worst[k] = maxf(worst[k], absf(float(d[k]) - _f(r, k)))
-	out.append("- Human replay through today's controls: largest difference from what you got: bank %.1f deg, nose %.1f deg, rudder %.1f deg/s (0 = unchanged; differences show what this build changes for your recorded movements)." % [worst["bank_target_deg"], worst["pitch_target_deg"], worst["rudder_deg_s"]])
+		if c.velocity.length() < 5.0 and absf(float(d["bank_deg"])) > 5.0:
+			slow_turn += absf(rad_to_deg(c.yaw_rate)) * dt
+		if c.velocity.length() > 5.0:
+			slip = maxf(slip, absf(float(d.get("slip_deg", 0.0))))
+		if _f(r, "rt") > 0.5 and c.velocity.length() > 2.0:
+			thrusting += 1
+			var front := Basis(Vector3.UP, c.heading) * Vector3.FORWARD
+			if Vector2(c.velocity.x, c.velocity.z).dot(Vector2(front.x, front.z)) < 0.0:
+				away += 1
+	out.append("- The same movements replayed through %s: %.0f s flying; with the right trigger held you move away from your front %d%% of the time; banking while slow turns you %.0f degrees in total; largest sideslip above 5 m/s %.0f degrees." % [e["id"], flown, int(round(100.0 * away / maxf(1.0, thrusting))), slow_turn, slip])

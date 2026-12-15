@@ -35,6 +35,10 @@ func pose(bird: BirdRig, course: Course, _dt: float) -> Dictionary:
 	# Look towards the ring's height (head pitch gain 1.3, dead zone 8).
 	var want_nose := rad_to_deg(atan2(d.y, maxf(horiz, 1.0))) * 1.5
 	want_nose = clampf(want_nose, -45.0, 45.0)
+	# Correct the climb actually flown towards the climb wanted (as the v4 pilot).
+	if speed > 5.0:
+		var flown := rad_to_deg(asin(clampf(m.velocity.y / speed, -1.0, 1.0)))
+		want_nose = clampf(want_nose + (want_nose / 1.5 - flown) * 0.6, -45.0, 45.0)
 	var head := 0.0
 	if absf(want_nose) > 1.0:
 		head = signf(want_nose) * (absf(want_nose) / 1.3 + 8.0)

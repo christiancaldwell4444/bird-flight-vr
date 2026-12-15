@@ -16,8 +16,9 @@ extends RefCounted
 ##   head_roll_deg + = head tilted towards the right shoulder
 ##   hand_pitch_deg forward tilt of both controllers (arms out)
 ##   rt, lt        triggers 0..1
-## Realism (off with realism = false): the body faces up to 15 degrees off the
-## rig's forward, hands sit 2-4 cm off, controllers hang at odd angles, tracking
+## The body may stand anywhere and face any way in tracking space (set facing_deg
+## and stand), as a real player does. Realism (off with realism = false): up to
+## 15 degrees more off that facing, hands sit 2-4 cm off, controllers hang at odd angles, tracking
 ## jitter (~3 mm, ~1 degree) and a slow head sway.
 
 const EYE_HEIGHT := 1.6
@@ -30,6 +31,10 @@ var puppet_seed := 1
 var realism := true
 var rng := RandomNumberGenerator.new()
 var body_yaw_deg := 0.0
+## Which way the player physically stands facing, degrees left of tracking forward.
+var facing_deg := 0.0
+## Where the player stands on the floor, tracking space.
+var stand := Vector3.ZERO
 var hand_off_l := Vector3.ZERO
 var hand_off_r := Vector3.ZERO
 var hang_l := Vector3.ZERO
@@ -86,7 +91,7 @@ func _rot_deg(e: Vector3) -> Basis:
 
 ## Raw input (the FlightController.step() shape) for pose p at time t seconds.
 func input(p: Dictionary, t: float) -> Dictionary:
-	var body := Basis(Vector3.UP, deg_to_rad(body_yaw_deg))
+	var body := Basis(Vector3.UP, deg_to_rad(body_yaw_deg + facing_deg))
 	var yaw := float(p.get("head_yaw_deg", 0.0))
 	var pitch := float(p.get("head_pitch_deg", 0.0))
 	var roll := float(p.get("head_roll_deg", 0.0))
@@ -118,9 +123,10 @@ func input(p: Dictionary, t: float) -> Dictionary:
 		rb = lb
 	lp += hand_off_l
 	rp += hand_off_r
+	head.origin += stand
 	return {
 		"head": head,
-		"left": Transform3D(body * lb * _jit_rot(), body * lp + _jit_pos()),
-		"right": Transform3D(body * rb * _jit_rot(), body * rp + _jit_pos()),
+		"left": Transform3D(body * lb * _jit_rot(), stand + body * lp + _jit_pos()),
+		"right": Transform3D(body * rb * _jit_rot(), stand + body * rp + _jit_pos()),
 		"lt": float(p.get("lt", 0.0)), "rt": float(p.get("rt", 0.0)), "tracked": true,
 	}

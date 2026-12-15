@@ -19,7 +19,8 @@ if (Test-Path $pc) {
 $adb = Join-Path $env:LOCALAPPDATA "Android\Sdk\platform-tools\adb.exe"
 if (-not (Test-Path $adb)) { $adb = "C:\Users\User\Android\Sdk\platform-tools\adb.exe" }
 if (Test-Path $adb) {
-  Start-Process -FilePath $adb -ArgumentList 'start-server' -WindowStyle Hidden -Wait
+  Start-Process -FilePath $adb -ArgumentList 'start-server' -WindowStyle Hidden
+  Start-Sleep -Seconds 3
   $state = (& $adb get-state 2>$null)
   if ($state -eq "device") {
     New-Item -ItemType Directory -Force "$dest\quest" | Out-Null
