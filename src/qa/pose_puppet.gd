@@ -14,7 +14,8 @@ extends RefCounted
 ##   head_yaw_deg  + = looking left of the body's forward
 ##   head_pitch_deg + = looking up
 ##   head_roll_deg + = head tilted towards the right shoulder
-##   hand_pitch_deg forward tilt of both controllers (arms out)
+##   hand_pitch_deg + = both controllers tipped back (about the arm line)
+##   sweep_deg      + = left hand forward, right hand back (arm line turned)
 ##   rt, lt        triggers 0..1
 ## The body may stand anywhere and face any way in tracking space (set facing_deg
 ## and stand), as a real player does. Realism (off with realism = false): up to
@@ -22,6 +23,8 @@ extends RefCounted
 ## jitter (~3 mm, ~1 degree) and a slow head sway.
 
 const EYE_HEIGHT := 1.6
+## Bodies that sit: seed -> where the hands rest, eye height.
+const SEATED := {6: ["lap", 1.18], 7: ["armrests", 1.25]}
 const SHOULDER_WIDTH := 0.38
 const ARM_LENGTH := 0.62
 ## Hand separation the v2/v3 readers treat as tucked and fully open (calibrated).
@@ -40,6 +43,13 @@ var hand_off_r := Vector3.ZERO
 var hang_l := Vector3.ZERO
 var hang_r := Vector3.ZERO
 var sway_phase := 0.0
+## How each controller rests in the hand with the arms out: in Luna's log of
+## playtest 4 they point 20 to 60 degrees outwards and are tipped 0 to 30 back.
+## Seated players: "" (standing), "lap" or "armrests" (where the hands rest).
+var seat := ""
+var eye := EYE_HEIGHT
+var grip_l := Basis()
+var grip_r := Basis()
 ## Multiplies the jitter amplitudes (jitter-rejection checks use 2+).
 var jitter_scale := 1.0
 ## Separation of the hands at full span.
@@ -50,6 +60,9 @@ func _init(p_seed: int = 1, p_realism: bool = true) -> void:
 	puppet_seed = p_seed
 	realism = p_realism
 	rng.seed = p_seed
+	if SEATED.has(p_seed):
+		seat = SEATED[p_seed][0]
+		eye = SEATED[p_seed][1]
 	if realism:
 		body_yaw_deg = rng.randf_range(-15.0, 15.0)
 		# One hand sits 2-4 cm higher than the other, either side.
@@ -60,6 +73,11 @@ func _init(p_seed: int = 1, p_realism: bool = true) -> void:
 		hang_l = Vector3(rng.randf_range(-60.0, -40.0), rng.randf_range(-15.0, 15.0), rng.randf_range(-25.0, 25.0))
 		hang_r = Vector3(rng.randf_range(-60.0, -40.0), rng.randf_range(-15.0, 15.0), rng.randf_range(-25.0, 25.0))
 		sway_phase = rng.randf_range(0.0, TAU)
+		# Its own generator: the older versions' bodies stay exactly as they were.
+		var g := RandomNumberGenerator.new()
+		g.seed = p_seed + 1000
+		grip_l = _rot_deg(Vector3(g.randf_range(0.0, 30.0), g.randf_range(20.0, 60.0), g.randf_range(-20.0, 20.0)))
+		grip_r = _rot_deg(Vector3(g.randf_range(0.0, 30.0), g.randf_range(-60.0, -20.0), g.randf_range(-20.0, 20.0)))
 	else:
 		hang_l = Vector3(-50, 0, 0)
 		hang_r = Vector3(-50, 0, 0)
@@ -101,26 +119,32 @@ func input(p: Dictionary, t: float) -> Dictionary:
 	# Yaw (+ left), then pitch (+ up), then roll (+ right ear down).
 	var hb := body * Basis(Vector3.UP, deg_to_rad(yaw)) * Basis(Vector3.RIGHT, deg_to_rad(pitch)) \
 		* Basis(Vector3.FORWARD, deg_to_rad(roll))
-	var head := Transform3D(hb * _jit_rot(), body * Vector3(0, EYE_HEIGHT, 0) + _jit_pos())
+	var head := Transform3D(hb * _jit_rot(), body * Vector3(0, eye, 0) + _jit_pos())
 
 	var lp: Vector3
 	var rp: Vector3
 	var lb: Basis
 	var rb: Basis
+	var hp := float(p.get("hand_pitch_deg", 0.0))
+	var tip := Basis(Vector3.RIGHT, deg_to_rad(hp))
 	if p.get("arms", "out") == "down":
 		lp = Vector3(-0.2, 0.86, 0.05)
 		rp = Vector3(0.2, 0.86, 0.05)
-		lb = _rot_deg(hang_l)
-		rb = _rot_deg(hang_r)
+		if seat != "":
+			var rest := Vector3(0.12, eye - 0.55, -0.25) if seat == "lap" else Vector3(0.29, eye - 0.5, -0.15)
+			lp = Vector3(-rest.x, rest.y, rest.z)
+			rp = rest
+		lb = tip * _rot_deg(hang_l)
+		rb = tip * _rot_deg(hang_r)
 	else:
 		var half := sep_for_spread(float(p.get("spread", 0.5))) * 0.5
 		var a := deg_to_rad(float(p.get("arm_deg", 0.0)))
-		var center := Vector3(0, EYE_HEIGHT - 0.3, -0.25)
-		lp = center + Vector3(-half * cos(a), half * sin(a), 0)
-		rp = center + Vector3(half * cos(a), -half * sin(a), 0)
-		var hp := float(p.get("hand_pitch_deg", -5.0))
-		lb = Basis(Vector3.FORWARD, a) * Basis(Vector3.RIGHT, deg_to_rad(hp))
-		rb = lb
+		var center := Vector3(0, eye - 0.3, -0.25)
+		var line := Basis(Vector3.UP, deg_to_rad(-float(p.get("sweep_deg", 0.0)))) * Vector3(half * cos(a), -half * sin(a), 0)
+		lp = center - line
+		rp = center + line
+		lb = Basis(Vector3.FORWARD, a) * tip * grip_l
+		rb = Basis(Vector3.FORWARD, a) * tip * grip_r
 	lp += hand_off_l
 	rp += hand_off_r
 	head.origin += stand

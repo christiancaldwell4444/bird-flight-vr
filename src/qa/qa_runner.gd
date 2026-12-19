@@ -467,7 +467,7 @@ func _write_report(summary: Dictionary) -> void:
 			lines.append("")
 			lines.append("Key measurements (worst body):")
 			lines.append("")
-			for grp in ["harmony", "thrust geometry", "facing", "energy", "glide", "switch", "neutral hover", "neutral stop", "neutral cruise heading", "jitter", "continuity"]:
+			for grp in ["harmony", "thrust geometry", "facing", "energy", "glide", "brake turn", "one change", "dial", "switch", "neutral hover", "neutral stop", "neutral cruise heading", "jitter", "continuity"]:
 				var cs: Array = ctl["checks"].filter(func(c): return c["group"] == grp)
 				var names := {}
 				for c in cs:

@@ -135,7 +135,9 @@ func _scan_version(v: String, rows: Array, dt: float) -> void:
 		for r in slow:
 			turned += absf(_f(r, "yaw_rate_deg")) * dt
 		out.append("- Banked while slower than 5 m/s: %.0f s, turning up to %.0f deg/s and %.0f degrees in total (a glider at that speed would hardly turn)." % [slow.size() * dt, most, turned])
-	_replay(rows)
+	_body(rows, flying, dt)
+	for id in VersionRegistry.entries().filter(func(e): return e["iteration"] == VersionRegistry.entry("")["iteration"]).map(func(e): return e["id"]):
+		_replay(rows, id)
 
 
 ## Yaw of a recorded head pose in its own space, degrees.
@@ -158,10 +160,63 @@ func _facing(flying: Array) -> void:
 		out.append("- You physically faced %.0f degrees from the direction this build called forward, so forward thrust pushed %s." % [absf(mean), "backwards" if absf(mean) > 120.0 else ("sideways" if absf(mean) > 45.0 else "roughly where you faced")])
 
 
+static func _at(vals: Array, p: float) -> float:
+	var s := vals.filter(func(x): return not is_nan(x))
+	if s.is_empty():
+		return NAN
+	s.sort()
+	return s[int(p * (s.size() - 1))]
+
+
+static func _drop(r: Dictionary) -> float:
+	return _f(r, "head_py") - (_f(r, "left_py") + _f(r, "right_py")) * 0.5
+
+
+static func _head_euler(r: Dictionary) -> Vector3:
+	return Basis(Quaternion(_f(r, "head_qx"), _f(r, "head_qy"), _f(r, "head_qz"), _f(r, "head_qw"))).get_euler() * (180.0 / PI)
+
+
+## How the player's body moved: height, resting hands, head speed, controller
+## tilt, banking with the brake, and the dial values they settled on.
+func _body(rows: Array, flying: Array, dt: float) -> void:
+	var seen := rows.filter(func(r): return r["tracked"] == "1")
+	if seen.size() < 10:
+		return
+	out.append("- Eyes %.2f m above the floor (middle value)." % _at(seen.map(func(r): return _f(r, "head_py")), 0.5))
+	var rest := flying.filter(func(r): return _f(r, "rest") > 0.5)
+	if not rest.is_empty():
+		out.append("- Hands at rest in flight: %.2f m below the eyes, %.2f m apart." % [_at(rest.map(_drop), 0.5),
+			_at(rest.map(func(r): return Vector3(_f(r, "left_px") - _f(r, "right_px"), _f(r, "left_py") - _f(r, "right_py"), _f(r, "left_pz") - _f(r, "right_pz")).length()), 0.5)])
+	var names := ["nodding", "turning", "tilting"]
+	var parts := PackedStringArray()
+	for axis in 3:
+		var speeds: Array = []
+		for i in range(1, flying.size()):
+			var step := _f(flying[i], "t") - _f(flying[i - 1], "t")
+			if step > 0.0 and step < 0.2:
+				var a := _head_euler(flying[i])
+				var b := _head_euler(flying[i - 1])
+				speeds.append(absf(wrapf(a[axis] - b[axis], -180.0, 180.0)) / step)
+		parts.append("%s %.0f, at most %.0f" % [names[axis], _at(speeds, 0.99), _at(speeds, 1.0)])
+	out.append("- Head speed in flight, 99%% of the time below (degrees per second): %s." % "; ".join(parts))
+	if flying[0].has("tilt_l_deg") and flying[0]["tilt_l_deg"] != "":
+		var tilts := flying.map(func(r): return (_f(r, "tilt_l_deg") + _f(r, "tilt_r_deg")) * 0.5)
+		out.append("- Controller tilt from its resting angle: between %.0f and %.0f degrees 90%% of the time." % [_at(tilts, 0.05), _at(tilts, 0.95)])
+	var banked := flying.filter(func(r): return absf(_f(r, "bank_deg")) > 25.0)
+	if not banked.is_empty():
+		var braked := banked.filter(func(r): return _f(r, "lt") > 0.3).size()
+		out.append("- Banked beyond 25 degrees for %.0f%% of flight, with the air brake on for %.0f%% of that." % [100.0 * banked.size() / flying.size(), 100.0 * braked / banked.size()])
+	if rows[0].has("dial") and rows[0]["dial"] != "":
+		var time := {}
+		for r in flying:
+			time[r["dial"]] = time.get(r["dial"], 0.0) + dt
+		out.append("- Dial: seconds flown at each value %s; last value %s." % [str(time.keys().map(func(k): return "%s: %.0f s" % [k, time[k]])), rows[-1]["dial"]])
+
+
 ## Human replay: feeds the recorded poses and triggers through the default
-## version, facing fixed, and says what the same movements would now do.
-func _replay(rows: Array) -> void:
-	var e := VersionRegistry.entry("")
+## version's variants, facing fixed, and says what the same movements would now do.
+func _replay(rows: Array, id: String) -> void:
+	var e := VersionRegistry.entry(id)
 	var c: FlightController = VersionRegistry.make_controller(e)
 	c.perch(0.0)
 	var fr := BodyFrame.new()

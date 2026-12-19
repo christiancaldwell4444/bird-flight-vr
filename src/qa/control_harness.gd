@@ -11,13 +11,13 @@ extends RefCounted
 ## No scene and no engine nodes: runs in unit tests and in the QA runner.
 
 const DT := 1.0 / 72.0
-const OUTPUTS := ["bank_deg", "nose_pitch_deg", "yaw_rate_deg", "speed", "climb", "brake", "path_turn_deg", "slip_deg"]
+const OUTPUTS := ["bank_deg", "nose_pitch_deg", "yaw_rate_deg", "speed", "climb", "brake", "path_turn_deg", "slip_deg", "wing_pitch_deg", "view_roll_deg"]
 ## Largest |effect| an output marked "none" may show.
-const NONE_TOL := {"bank_deg": 1.0, "nose_pitch_deg": 1.0, "yaw_rate_deg": 0.5, "speed": 0.5, "climb": 0.3, "brake": 0.05, "path_turn_deg": 0.5, "slip_deg": 1.0}
-const SIGNED_KEYS := ["arm_deg", "head_yaw_deg", "head_pitch_deg", "head_roll_deg"]
+const NONE_TOL := {"bank_deg": 1.0, "nose_pitch_deg": 1.0, "yaw_rate_deg": 0.5, "speed": 0.5, "climb": 0.3, "brake": 0.05, "path_turn_deg": 0.5, "slip_deg": 1.0, "wing_pitch_deg": 0.5, "view_roll_deg": 0.1}
+const SIGNED_KEYS := ["arm_deg", "head_yaw_deg", "head_pitch_deg", "head_roll_deg", "hand_pitch_deg", "sweep_deg"]
 const LABELS := {"bank_deg": ["bank", "deg"], "nose_pitch_deg": ["nose", "deg"], "yaw_rate_deg": ["turn rate", "deg/s"],
 	"speed": ["speed", "m/s"], "climb": ["climb", "m/s"], "brake": ["air brake", ""],
-	"path_turn_deg": ["path turn", "deg/s"], "slip_deg": ["sideslip", "deg"]}
+	"path_turn_deg": ["path turn", "deg/s"], "slip_deg": ["sideslip", "deg"], "wing_pitch_deg": ["wing pitch", "deg"], "view_roll_deg": ["view roll", "deg"]}
 
 var entry: Dictionary
 var spec: Dictionary
@@ -71,7 +71,8 @@ static func sample(c: FlightController) -> Dictionary:
 		"yaw_rate_deg": float(d["yaw_rate_deg"]), "speed": float(d["speed"]), "climb": float(d["vertical_speed"]),
 		"brake": float(d.get("brake", 0.0)), "bank_target_deg": float(d.get("bank_target_deg", 0.0)),
 		"heading": float(d["heading"]), "velocity": d["velocity"],
-		"path_turn_deg": float(d.get("path_turn_deg", 0.0)), "slip_deg": float(d.get("slip_deg", 0.0))}
+		"path_turn_deg": float(d.get("path_turn_deg", 0.0)), "slip_deg": float(d.get("slip_deg", 0.0)),
+		"wing_pitch_deg": float(d.get("wing_pitch_deg", 0.0)), "view_roll_deg": float(d.get("view_roll_deg", 0.0))}
 
 
 ## Perches, calibrates arm span, captures neutral, launches at the trim's
@@ -105,9 +106,18 @@ func trial(trim_name: String, sd: int, segments: Array, jitter: float = 1.0, set
 	var rows: Array = []
 	var pos := Vector3.ZERO
 	var t0 := t
+	var before := base
 	for seg in segments:
-		var pose := _merged(base, seg["pose"])
+		var goal := _merged(base, seg["pose"])
+		var ramp := float(seg.get("ramp", 0.0))
 		for i in int(round(float(seg["dur"]) / DT)):
+			# A ramped input moves there over ramp seconds instead of jumping.
+			var pose := goal
+			if i * DT < ramp:
+				pose = goal.duplicate()
+				for k in SIGNED_KEYS:
+					if goal.has(k) or before.has(k):
+						pose[k] = lerpf(float(before.get(k, 0.0)), float(goal.get(k, 0.0)), (i + 1) * DT / ramp)
 			var v := c.step(fr.to_body(pp.input(pose, t)), DT)
 			pos += v * DT
 			t += DT
@@ -115,6 +125,7 @@ func trial(trim_name: String, sd: int, segments: Array, jitter: float = 1.0, set
 			s["t"] = t - t0
 			s["pos"] = pos
 			rows.append(s)
+		before = goal
 	return rows
 
 
@@ -128,7 +139,7 @@ func _scaled(input: Dictionary, scale: float) -> Dictionary:
 ## Effect curves of one step: input held for st.dur, then released for return_s.
 func step_effects(st: Dictionary, sd: int, scale: float = 1.0, realism: bool = true) -> Dictionary:
 	var ret := float(spec["return_s"])
-	var treated := trial(st["trim"], sd, [{"pose": _scaled(st["input"], scale), "dur": st["dur"]}, {"pose": {}, "dur": ret}], 1.0, -1.0, realism)
+	var treated := trial(st["trim"], sd, [{"pose": _scaled(st["input"], scale), "dur": st["dur"], "ramp": st.get("ramp", 0.0)}, {"pose": {}, "dur": ret, "ramp": st.get("ramp", 0.0)}], 1.0, -1.0, realism)
 	var control := trial(st["trim"], sd, [{"pose": {}, "dur": float(st["dur"]) + ret}], 1.0, -1.0, realism)
 	var n_in := int(round(float(st["dur"]) / DT))
 	var out := {}
@@ -169,6 +180,8 @@ func step_checks(st: Dictionary, fx: Dictionary) -> Array:
 			continue
 		if ex.has("steady"):
 			out.append(_chk("%s: %s steady" % [g, k], g, m["steady"] >= ex["steady"][0] and m["steady"] <= ex["steady"][1], snappedf(m["steady"], 0.01), ex["steady"]))
+		if ex.has("peak"):
+			out.append(_chk("%s: %s peak" % [g, k], g, m["maxabs"] >= ex["peak"][0] and m["maxabs"] <= ex["peak"][1], snappedf(m["maxabs"], 0.01), ex["peak"]))
 		if ex.has("max_abs"):
 			out.append(_chk("%s: %s stays small" % [g, k], g, m["maxabs"] <= float(ex["max_abs"]), snappedf(m["maxabs"], 0.01), "<= %s" % ex["max_abs"]))
 		if ex.has("t63_max"):
@@ -178,23 +191,26 @@ func step_checks(st: Dictionary, fx: Dictionary) -> Array:
 		if ex.has("overshoot_max"):
 			out.append(_chk("%s: %s overshoot" % [g, k], g, m["overshoot"] <= ex["overshoot_max"], snappedf(m["overshoot"], 0.001), "<= %s" % ex["overshoot_max"]))
 	if st.has("turn_formula_tolerance"):
-		out.append(_turn_formula(g, fx["rows"], float(st["turn_formula_tolerance"])))
+		out.append(_turn_formula(g, fx["rows"], float(st["turn_formula_tolerance"]), float(st.get("turn_formula_ratio", 1.0))))
 	if st.has("roll_order"):
 		out.append_array(_roll_order(g, fx, st["roll_order"]))
 	var tol: Dictionary = spec["return_tolerance"]
 	for k in tol:
+		# A step that leaves the bird slower or faster may name what then stays changed.
+		if k in st.get("lasting", []):
+			continue
 		out.append(_chk("%s: %s returns to trim" % [g, k], g, fx[k]["end"] <= float(tol[k]), snappedf(fx[k]["end"], 0.01), "<= %s" % tol[k]))
 	return out
 
 
 ## Steady turn rate against a real level turn: g * tan(bank) / speed.
-func _turn_formula(g: String, rows: Array, tol: float) -> Dictionary:
+func _turn_formula(g: String, rows: Array, tol: float, want: float = 1.0) -> Dictionary:
 	var tail: Array = rows.slice(-int(0.5 / DT))
 	var ratio := 0.0
 	for r in tail:
 		ratio += float(r["yaw_rate_deg"]) / rad_to_deg(9.8 * tan(deg_to_rad(float(r["bank_deg"]))) / float(r["speed"]))
 	ratio /= tail.size()
-	return _chk("%s: turn rate / (g tan(bank) / speed)" % g, g, absf(ratio - 1.0) <= tol, snappedf(ratio, 0.01), "1 +- %s" % tol)
+	return _chk("%s: turn rate / (g tan(bank) / speed)" % g, g, absf(ratio - want) <= tol, snappedf(ratio, 0.01), "%s +- %s" % [want, tol])
 
 
 ## A roll shows as bank first, then the path curving, then the nose following.
@@ -248,7 +264,8 @@ func energy_check(sd: int) -> Array:
 	if not spec.has("energy"):
 		return []
 	var e: Dictionary = spec["energy"]
-	var rows := trial("cruise", sd, [{"pose": {"head_pitch_deg": e["down_deg"]}, "dur": e["down_s"]}, {"pose": {"head_pitch_deg": e["up_deg"]}, "dur": e["up_s"]}])
+	var key: String = e.get("key", "head_pitch_deg")
+	var rows := trial("cruise", sd, [{"pose": {key: e["down_deg"]}, "dur": e["down_s"]}, {"pose": {key: e["up_deg"]}, "dur": e["up_s"]}])
 	var v0: float = rows[0]["speed"]
 	var low := 0
 	for i in rows.size():
@@ -287,13 +304,80 @@ func glide_check(sd: int) -> Array:
 	return out
 
 
-## Mid-air switch from every other variant: no jump in speed, direction, heading or attitude.
+## The air brake in a bank tightens the turn (Luna, playtest 4).
+func brake_turn_check(sd: int) -> Array:
+	if not spec.has("brake_turn"):
+		return []
+	var b: Dictionary = spec["brake_turn"]
+	# Tightest radius while still flying: held on, the brake ends in a stop.
+	var radius := func(rows: Array) -> float:
+		var best := INF
+		for r in rows:
+			if float(r["speed"]) >= float(b["min_speed"]) and absf(float(r["path_turn_deg"])) > 1.0:
+				best = minf(best, float(r["speed"]) / deg_to_rad(absf(float(r["path_turn_deg"]))))
+		return best
+	var free := trial(b["trim"], sd, [{"pose": {}, "dur": DT}])
+	var held := trial(b["trim"], sd, [{"pose": {"lt": 1.0}, "dur": b["within_s"]}])
+	var ratio: float = radius.call(held) / radius.call(free)
+	return [_chk("brake in a bank: turn radius against no brake", "brake turn", ratio <= float(b["max_ratio"]), snappedf(ratio, 0.01), "<= %s" % b["max_ratio"])]
+
+
+## With its own new input held still, a variant flies exactly as the base.
+func one_change_check(sd: int) -> Array:
+	if not spec.has("one_change"):
+		return []
+	var o: Dictionary = spec["one_change"]
+	var segs: Array = o["poses"].map(func(p): return {"pose": p, "dur": o["dur"]})
+	var base := ControlHarness.new(VersionRegistry.entry(o["base"]), spec)
+	var a := base.trial(o["trim"], sd, segs)
+	var b := trial(o["trim"], sd, segs)
+	var worst := 0.0
+	for i in a.size():
+		for k in ["bank_deg", "nose_pitch_deg", "yaw_rate_deg", "speed", "climb", "brake"]:
+			worst = maxf(worst, absf(float(a[i][k]) - float(b[i][k])))
+	return [_chk("one change: largest difference from %s" % o["base"], "one change", worst <= float(o["tolerance"]), snappedf(worst, 0.001), "<= %s" % o["tolerance"])]
+
+
+## Every dial step: monotonic, and the turn stays within the comfort caps.
+func dial_check(sd: int) -> Array:
+	if not spec.has("dial_sweep") or defect != "":
+		return []
+	var d: Dictionary = entry["dial"]
+	var st: Dictionary = spec["steps"].filter(func(s): return s["name"] == spec["dial_sweep"]["step"])[0]
+	var vals: Array = []
+	var mono := true
+	var worst_yaw := 0.0
+	var worst_acc := 0.0
+	var worst_speed := 0.0
+	var saved := cfg_over
+	for v in d["steps"]:
+		cfg_over = _merged(saved, {d["key"]: v})
+		var fx := step_effects(st, sd)
+		var got := absf(float(fx[spec["dial_sweep"]["metric"]]["steady"]))
+		mono = mono and (vals.is_empty() or got >= float(vals[-1]) - 0.05)
+		vals.append(snappedf(got, 0.1))
+		# A hard everything-at-once flight at this dial value.
+		var rows := trial("cruise", sd, [{"pose": {"arm_deg": 30.0, "hand_pitch_deg": 35.0, "sweep_deg": 40.0, "head_pitch_deg": 35.0}, "dur": 1.5},
+			{"pose": {"arm_deg": -30.0, "hand_pitch_deg": -35.0, "head_yaw_deg": 45.0, "lt": 1.0}, "dur": 1.5}])
+		for i in range(1, rows.size()):
+			worst_yaw = maxf(worst_yaw, absf(float(rows[i]["yaw_rate_deg"])))
+			worst_acc = maxf(worst_acc, absf(float(rows[i]["yaw_rate_deg"]) - float(rows[i - 1]["yaw_rate_deg"])) / DT)
+			worst_speed = maxf(worst_speed, absf(float(rows[i]["speed"]) - float(rows[i - 1]["speed"])) / DT)
+	cfg_over = saved
+	var lim := VersionRegistry.limits(entry)
+	return [_chk("dial: %s at %s" % [spec["dial_sweep"]["metric"], str(d["steps"])], "dial", mono and float(vals[-1]) > float(vals[0]), vals, "rising"),
+		_chk("dial: fastest turn at any step", "dial", worst_yaw <= float(lim["C2_max_yaw_rate_deg"]), snappedf(worst_yaw, 0.1), "<= %s" % lim["C2_max_yaw_rate_deg"]),
+		_chk("dial: hardest turn change at any step", "dial", worst_acc <= float(lim["C2_max_yaw_accel_deg"]), snappedf(worst_acc, 0.1), "<= %s" % lim["C2_max_yaw_accel_deg"]),
+		_chk("dial: hardest speed change at any step", "dial", worst_speed <= float(lim["C3_max_tangential_accel"]), snappedf(worst_speed, 0.1), "<= %s" % lim["C3_max_tangential_accel"])]
+
+
+## Mid-air switch from every other version that can hand over its flight: no jump in speed, direction, heading or attitude.
 func switch_check(_sd: int) -> Array:
 	var out: Array = []
 	if not spec.has("switch"):
 		return out
 	for e in VersionRegistry.entries():
-		if e["id"] == entry["id"] or int(e["iteration"]) != int(entry["iteration"]):
+		if e["id"] == entry["id"] or not _make().adopt(VersionRegistry.make_controller(e)):
 			continue
 		var it := {"intent": {"arm_deg": 20.0, "head_pitch_deg": 15.0, "rt": 0.5}}
 		var a := VersionRegistry.make_controller(e)
@@ -358,6 +442,9 @@ func run(seeds: Array = []) -> Dictionary:
 		checks.append_array(facing_check(int(sd)))
 		checks.append_array(energy_check(int(sd)))
 		checks.append_array(glide_check(int(sd)))
+		checks.append_array(brake_turn_check(int(sd)))
+		checks.append_array(one_change_check(int(sd)))
+	checks.append_array(dial_check(int(seeds[0])))
 	checks.append_array(switch_check(int(seeds[0])))
 	var ok := true
 	for ch in checks:
@@ -474,6 +561,12 @@ func canaries(sd: int = 1) -> Array:
 				res = h.switch_check(sd)
 			"neutral cruise heading":
 				res = h.neutral_checks(sd)
+			"glide":
+				res = h.glide_check(sd)
+			"one change":
+				res = h.one_change_check(sd)
+			"neutral stop":
+				res = h.neutral_checks(int(cn.get("seed", sd)))
 			_:
 				for st in spec["steps"]:
 					if st["name"] == by:

@@ -86,3 +86,35 @@ func test_canary_drifting_perch() -> void:
 		rows[i]["perched"] = 1
 		rows[i]["z"] = -0.05 * i
 	_fails_only(rows, "C8_still_on_perch")
+
+
+# Override O2: the view may roll with the bank, but only so far and so fast.
+func _rolling(deg: float, rate: float) -> Dictionary:
+	var rows := _clean()
+	for i in range(100, 160):
+		rows[i].merge({"rig_roll_deg": deg, "view_roll_share": 0.5, "view_roll_rate_deg": rate, "view_roll_o2": 1}, true)
+	for r in rows:
+		r.merge({"view_roll_share": 0.5, "view_roll_rate_deg": 0.0})
+	return ComfortLint.check(rows, Tuning.read("res://data/v5/comfort_limits_c.json"), DT)
+
+
+func test_view_roll_within_the_dial_passes() -> void:
+	assert_bool(_rolling(29.0, 90.0)["pass"]).is_true()
+
+
+func test_canary_view_roll_beyond_the_dial() -> void:
+	var res := _rolling(40.0, 90.0)
+	assert_bool(res["rules"]["C1_view_roll_within_dial"]["pass"]).is_false()
+	assert_bool(res["rules"]["C1_view_roll_rate"]["pass"]).is_true()
+
+
+func test_canary_view_roll_too_fast() -> void:
+	assert_bool(_rolling(20.0, 200.0)["rules"]["C1_view_roll_rate"]["pass"]).is_false()
+
+
+func test_canary_view_pitch_under_the_override() -> void:
+	var rows := _clean()
+	for r in rows:
+		r.merge({"view_roll_share": 0.5, "view_roll_rate_deg": 0.0})
+	rows[100]["rig_pitch_deg"] = 3.0
+	assert_bool(ComfortLint.check(rows, Tuning.read("res://data/v5/comfort_limits_c.json"), DT)["rules"]["C1_no_view_pitch"]["pass"]).is_false()

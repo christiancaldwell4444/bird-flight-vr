@@ -15,12 +15,29 @@ static func _rule(ok: bool, value: float, limit: float, note: String) -> Diction
 static func check(rows: Array, limits: Dictionary, dt: float) -> Dictionary:
 	var rules := {}
 
-	# C1: the rig never rolls or pitches.
-	var max_rp := 0.0
+	# C1: the rig never rolls or pitches. Under override O2 the view may roll
+	# with the bank: at most the dial's share of the largest bank, rate capped.
+	var max_roll := 0.0
+	var max_pitch := 0.0
+	var over := 0.0
+	var max_roll_rate := 0.0
 	for r in rows:
-		max_rp = maxf(max_rp, maxf(absf(r["rig_roll_deg"]), absf(r["rig_pitch_deg"])))
+		# Passing through an O2 version in mid-air is judged by its rate only.
+		if int(r.get("view_roll_o2", 0)) == 0:
+			max_roll = maxf(max_roll, absf(r["rig_roll_deg"]))
+		max_roll_rate = maxf(max_roll_rate, absf(r.get("view_roll_rate_deg", 0.0)))
+		max_pitch = maxf(max_pitch, absf(r["rig_pitch_deg"]))
+		if limits.has("C1_view_roll_max_bank_deg") and int(r.get("view_roll_easing", 0)) == 0:
+			over = maxf(over, absf(r["rig_roll_deg"]) - float(r["view_roll_share"]) * float(limits["C1_view_roll_max_bank_deg"]))
 	var l1 := float(limits["C1_max_rig_roll_pitch_deg"])
-	rules["C1_no_artificial_roll_pitch"] = _rule(max_rp <= l1, max_rp, l1, "max rig roll or pitch, degrees")
+	if limits.has("C1_view_roll_max_bank_deg"):
+		rules["C1_no_view_pitch"] = _rule(max_pitch <= l1, max_pitch, l1, "max rig pitch, degrees")
+		rules["C1_view_roll_within_dial"] = _rule(over <= l1, maxf(over, 0.0), l1, "view roll beyond the dial's share of the largest bank, degrees")
+		rules["C1_view_roll_rate"] = _rule(max_roll_rate <= float(limits["C1_view_roll_max_rate_deg"]), max_roll_rate, float(limits["C1_view_roll_max_rate_deg"]), "max view roll rate, degrees per second")
+	else:
+		rules["C1_no_artificial_roll_pitch"] = _rule(maxf(max_roll, max_pitch) <= l1, maxf(max_roll, max_pitch), l1, "max rig roll or pitch, degrees")
+		if max_roll_rate > 0.0:
+			rules["C1_view_roll_rate"] = _rule(max_roll_rate <= 121.0, max_roll_rate, 121.0, "max view roll rate passing through a rolling-view version, degrees per second")
 
 	# C2: yaw rate and yaw acceleration stay under their caps.
 	var max_yaw := 0.0
