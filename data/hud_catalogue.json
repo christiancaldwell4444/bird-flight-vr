@@ -1,5 +1,5 @@
 {
-  "_note": "Every KIND of information that could help the player orient and move (Luna, 2026-12-15: identify them all first, make them diegetic later). status: shown = on the instruments now, planned = not yet. label = the word on the instrument (empty when drawn, not written). diegetic_idea = how it could later become part of the world or the crow. Read by src/ui/flight_instruments.gd; tests/test_instruments.gd checks every shown entry has a live value in v4.",
+  "_note": "Every KIND of information that could help the player orient and move (Luna, 2026-12-15: identify them all first, make them diegetic later). status: shown = on the instruments now, planned = not yet. label = the word on the instrument (empty when drawn, not written). diegetic_idea = how it could later become part of the world or the crow. Read by src/ui/flight_instruments.gd; tests/test_instruments.gd checks every shown entry has a live value in v5. rating = Luna's own words in playtest 4 (2026-12-19); unrated = not mentioned. only_in = shown only in these versions, where it does something.",
   "groups": [
     "orientation",
     "energy",
@@ -17,7 +17,8 @@
       "question": "Which way is level?",
       "source": "world up at eye height",
       "status": "shown",
-      "diegetic_idea": "real horizon haze and far hills"
+      "diegetic_idea": "real horizon haze and far hills",
+      "rating": "unrated"
     },
     {
       "id": "attitude",
@@ -26,7 +27,28 @@
       "question": "How am I tilted, when my view never tilts?",
       "source": "bank and nose pitch",
       "status": "shown",
-      "diegetic_idea": "your own wingtips against the horizon"
+      "diegetic_idea": "your own wingtips against the horizon",
+      "rating": "most useful"
+    },
+    {
+      "id": "pitch_dial",
+      "label": "",
+      "group": "orientation",
+      "question": "Is my nose up or down, what did I ask for, and does my path follow?",
+      "source": "nose, asked nose, climb angle",
+      "status": "shown",
+      "diegetic_idea": "beak and tail against the horizon, seen in the shadow on the ground",
+      "rating": "unrated"
+    },
+    {
+      "id": "yaw_dial",
+      "label": "",
+      "group": "orientation",
+      "question": "Which way am I turning, what did I ask for, and do I slide?",
+      "source": "slip, turn rate, asked turn",
+      "status": "shown",
+      "diegetic_idea": "tail fanning to one side, a breast feather blown sideways",
+      "rating": "unrated"
     },
     {
       "id": "bank",
@@ -35,7 +57,8 @@
       "question": "How far am I rolled?",
       "source": "bank_deg",
       "status": "shown",
-      "diegetic_idea": "height of each wingtip in the corner of the eye"
+      "diegetic_idea": "height of each wingtip in the corner of the eye",
+      "rating": "unrated"
     },
     {
       "id": "nose",
@@ -44,7 +67,8 @@
       "question": "Is my nose up or down?",
       "source": "nose_pitch_deg",
       "status": "shown",
-      "diegetic_idea": "beak against the horizon"
+      "diegetic_idea": "beak against the horizon",
+      "rating": "unrated"
     },
     {
       "id": "nose_line",
@@ -53,7 +77,8 @@
       "question": "Where is the bird's front?",
       "source": "nose direction",
       "status": "shown",
-      "diegetic_idea": "the beak and head feathers"
+      "diegetic_idea": "the beak and head feathers",
+      "rating": "great"
     },
     {
       "id": "look_line",
@@ -62,7 +87,8 @@
       "question": "Where am I looking, compared with the front?",
       "source": "headset direction",
       "status": "shown",
-      "diegetic_idea": "nothing: your own neck"
+      "diegetic_idea": "nothing: your own neck",
+      "rating": "unrated"
     },
     {
       "id": "forward_guide",
@@ -71,7 +97,8 @@
       "question": "Where is 'straight ahead' for my head?",
       "source": "facing captured on the perch or by recentre",
       "status": "shown",
-      "diegetic_idea": "shoulders and wing roots seen at the edge of view"
+      "diegetic_idea": "shoulders and wing roots seen at the edge of view",
+      "rating": "unrated"
     },
     {
       "id": "heading",
@@ -80,7 +107,8 @@
       "question": "Which compass direction do I face?",
       "source": "heading_deg",
       "status": "shown",
-      "diegetic_idea": "sun, landmarks, a magnetic shimmer (birds sense north)"
+      "diegetic_idea": "sun, landmarks, a magnetic shimmer (birds sense north)",
+      "rating": "great"
     },
     {
       "id": "altitude",
@@ -89,7 +117,8 @@
       "question": "How high am I?",
       "source": "distance to whatever is below",
       "status": "shown",
-      "diegetic_idea": "shadow on the ground, sound of the ground, size of trees"
+      "diegetic_idea": "shadow on the ground, sound of the ground, size of trees",
+      "rating": "unrated"
     },
     {
       "id": "speed",
@@ -98,7 +127,8 @@
       "question": "How fast am I going?",
       "source": "speed",
       "status": "shown",
-      "diegetic_idea": "wind rush, feather ripple"
+      "diegetic_idea": "wind rush, feather ripple",
+      "rating": "very useful"
     },
     {
       "id": "speed_scale",
@@ -107,7 +137,8 @@
       "question": "How near am I to stalling or to top speed?",
       "source": "speed against stall and top speed",
       "status": "shown",
-      "diegetic_idea": "wind pitch from silence to roar"
+      "diegetic_idea": "wind pitch from silence to roar",
+      "rating": "very useful"
     },
     {
       "id": "speed_trend",
@@ -116,7 +147,8 @@
       "question": "Am I gaining or losing speed?",
       "source": "smoothed change of speed",
       "status": "shown",
-      "diegetic_idea": "wind rising or falling in pitch"
+      "diegetic_idea": "wind rising or falling in pitch",
+      "rating": "unrated"
     },
     {
       "id": "vertical_speed",
@@ -125,7 +157,8 @@
       "question": "Am I climbing or sinking?",
       "source": "vertical_speed",
       "status": "shown",
-      "diegetic_idea": "ears: a soft rising or falling tone, as glider pilots use"
+      "diegetic_idea": "ears: a soft rising or falling tone, as glider pilots use",
+      "rating": "unrated"
     },
     {
       "id": "vertical_trend",
@@ -134,7 +167,8 @@
       "question": "Is the climb getting better or worse?",
       "source": "smoothed change of vertical speed",
       "status": "shown",
-      "diegetic_idea": "the tone's warble"
+      "diegetic_idea": "the tone's warble",
+      "rating": "unrated"
     },
     {
       "id": "total_energy",
@@ -143,7 +177,8 @@
       "question": "How much height could I still make out of my speed?",
       "source": "height + speed squared / 2g",
       "status": "shown",
-      "diegetic_idea": "warmth or glow of the body"
+      "diegetic_idea": "warmth or glow of the body",
+      "rating": "unrated"
     },
     {
       "id": "glide_ratio",
@@ -152,7 +187,8 @@
       "question": "How far does each metre of height carry me?",
       "source": "horizontal speed / sink",
       "status": "shown",
-      "diegetic_idea": "angle of the path marker against the land"
+      "diegetic_idea": "angle of the path marker against the land",
+      "rating": "unrated"
     },
     {
       "id": "g_load",
@@ -161,7 +197,8 @@
       "question": "How hard am I pulling?",
       "source": "g_load",
       "status": "shown",
-      "diegetic_idea": "wing creak, feathers bending, heartbeat"
+      "diegetic_idea": "wing creak, feathers bending, heartbeat",
+      "rating": "unrated"
     },
     {
       "id": "lift",
@@ -170,7 +207,8 @@
       "question": "Do my wings make enough lift for this?",
       "source": "lift available against needed",
       "status": "shown",
-      "diegetic_idea": "wing feathers spreading, wingtips bending up"
+      "diegetic_idea": "wing feathers spreading, wingtips bending up",
+      "rating": "unrated"
     },
     {
       "id": "stall_margin",
@@ -179,7 +217,8 @@
       "question": "How much speed is left before the wings stop carrying me?",
       "source": "speed / stall speed",
       "status": "shown",
-      "diegetic_idea": "feather flutter along the wing before a stall"
+      "diegetic_idea": "feather flutter along the wing before a stall",
+      "rating": "unrated"
     },
     {
       "id": "flight_path",
@@ -188,7 +227,8 @@
       "question": "Where am I actually going?",
       "source": "velocity direction",
       "status": "shown",
-      "diegetic_idea": "air streaming from that point"
+      "diegetic_idea": "air streaming from that point",
+      "rating": "great"
     },
     {
       "id": "predicted_path",
@@ -197,7 +237,8 @@
       "question": "Where will I be in two seconds?",
       "source": "velocity and path turn rate",
       "status": "shown",
-      "diegetic_idea": "a faint ribbon of air, or the line of a leading flock mate"
+      "diegetic_idea": "a faint ribbon of air, or the line of a leading flock mate",
+      "rating": "great"
     },
     {
       "id": "turn_rate",
@@ -206,7 +247,8 @@
       "question": "How quickly am I turning?",
       "source": "path turn rate",
       "status": "shown",
-      "diegetic_idea": "landscape sweep, inner wingtip"
+      "diegetic_idea": "landscape sweep, inner wingtip",
+      "rating": "great"
     },
     {
       "id": "turn_radius",
@@ -215,7 +257,8 @@
       "question": "How wide is my turn?",
       "source": "speed / turn rate",
       "status": "shown",
-      "diegetic_idea": "the ribbon's curve"
+      "diegetic_idea": "the ribbon's curve",
+      "rating": "unrated"
     },
     {
       "id": "slip",
@@ -224,7 +267,8 @@
       "question": "Am I sliding sideways?",
       "source": "angle between nose and path",
       "status": "shown",
-      "diegetic_idea": "a loose breast feather blown to one side (a glider's yaw string)"
+      "diegetic_idea": "a loose breast feather blown to one side (a glider's yaw string)",
+      "rating": "unrated"
     },
     {
       "id": "relative_wind",
@@ -233,7 +277,8 @@
       "question": "Where does the air come from, and how strong is it?",
       "source": "velocity direction and speed",
       "status": "shown",
-      "diegetic_idea": "dust, pollen and breath streaming past"
+      "diegetic_idea": "dust, pollen and breath streaming past",
+      "rating": "unrated"
     },
     {
       "id": "next_ring",
@@ -242,7 +287,8 @@
       "question": "Where is my goal, how far, higher or lower?",
       "source": "next ring's position",
       "status": "shown",
-      "diegetic_idea": "a glint, a call from that direction, other crows circling"
+      "diegetic_idea": "a glint, a call from that direction, other crows circling",
+      "rating": "unrated"
     },
     {
       "id": "progress",
@@ -251,7 +297,8 @@
       "question": "How far through the course am I?",
       "source": "rings passed and time",
       "status": "shown",
-      "diegetic_idea": "the flock gathering behind you"
+      "diegetic_idea": "the flock gathering behind you",
+      "rating": "unrated"
     },
     {
       "id": "thrust",
@@ -260,7 +307,8 @@
       "question": "How hard am I flapping?",
       "source": "right trigger x arm spread",
       "status": "shown",
-      "diegetic_idea": "wing beat sound and pace"
+      "diegetic_idea": "wing beat sound and pace",
+      "rating": "very useful"
     },
     {
       "id": "brake",
@@ -269,7 +317,8 @@
       "question": "How hard is the air holding me back?",
       "source": "air brake level",
       "status": "shown",
-      "diegetic_idea": "wings cupped, tail fanned"
+      "diegetic_idea": "wings cupped, tail fanned",
+      "rating": "unrated"
     },
     {
       "id": "wings",
@@ -278,7 +327,36 @@
       "question": "How far are my wings out?",
       "source": "arm spread",
       "status": "shown",
-      "diegetic_idea": "your wings"
+      "diegetic_idea": "your wings",
+      "rating": "unrated"
+    },
+    {
+      "id": "wing_tilt",
+      "label": "HANDS",
+      "group": "control state",
+      "question": "How far is each hand tilted from its resting angle?",
+      "source": "tilt_l_deg, tilt_r_deg",
+      "status": "shown",
+      "diegetic_idea": "the angle of each wing's leading edge against the air",
+      "rating": "unrated",
+      "only_in": [
+        "v5-b",
+        "v5-d"
+      ]
+    },
+    {
+      "id": "wing_pitch",
+      "label": "",
+      "group": "control state",
+      "question": "How are my wings set against my body?",
+      "source": "wing_pitch_deg (seen as the path marker leaving the nose line)",
+      "status": "shown",
+      "diegetic_idea": "feathers catching or spilling air, with the sound of it",
+      "rating": "unrated",
+      "only_in": [
+        "v5-b",
+        "v5-d"
+      ]
     },
     {
       "id": "command_echo",
@@ -287,7 +365,8 @@
       "question": "What are my arms and head asking for, and has the bird caught up?",
       "source": "bank and nose targets against actual",
       "status": "shown",
-      "diegetic_idea": "wing feathers twisting before the body rolls"
+      "diegetic_idea": "wing feathers twisting before the body rolls",
+      "rating": "unrated"
     },
     {
       "id": "arms_live",
@@ -296,7 +375,8 @@
       "question": "Are my arms steering right now?",
       "source": "arm authority",
       "status": "shown",
-      "diegetic_idea": "wings lock open with a soft click when live"
+      "diegetic_idea": "wings lock open with a soft click when live",
+      "rating": "unrated"
     },
     {
       "id": "stall_warning",
@@ -305,7 +385,8 @@
       "question": "Am I about to fall?",
       "source": "stall margin below 10%",
       "status": "shown",
-      "diegetic_idea": "feather flutter and a hollow wind"
+      "diegetic_idea": "feather flutter and a hollow wind",
+      "rating": "unrated"
     },
     {
       "id": "overspeed_warning",
@@ -314,7 +395,8 @@
       "question": "Am I at the limit?",
       "source": "speed above 90% of top speed",
       "status": "shown",
-      "diegetic_idea": "wing rattle"
+      "diegetic_idea": "wing rattle",
+      "rating": "unrated"
     },
     {
       "id": "impact_warning",
@@ -323,7 +405,8 @@
       "question": "Will I hit something, and when?",
       "source": "seconds to the first obstacle along the path",
       "status": "shown",
-      "diegetic_idea": "alarm call, the world's sound narrowing ahead"
+      "diegetic_idea": "alarm call, the world's sound narrowing ahead",
+      "rating": "unrated"
     },
     {
       "id": "mode",
@@ -332,7 +415,8 @@
       "question": "Am I perched, hovering, flying or stalled?",
       "source": "perched, rest, stall state",
       "status": "shown",
-      "diegetic_idea": "posture of the body: folded, beating, stretched"
+      "diegetic_idea": "posture of the body: folded, beating, stretched",
+      "rating": "unrated"
     },
     {
       "id": "version",
@@ -341,7 +425,18 @@
       "question": "Which flight version is this, and how do I change it?",
       "source": "data/versions.json",
       "status": "shown",
-      "diegetic_idea": "none: test tool only"
+      "diegetic_idea": "none: test tool only",
+      "rating": "unrated"
+    },
+    {
+      "id": "dial",
+      "label": "DIAL",
+      "group": "mode",
+      "question": "What is this version's one adjustable value set to?",
+      "source": "data/versions.json dial",
+      "status": "shown",
+      "diegetic_idea": "none: test tool only",
+      "rating": "unrated"
     },
     {
       "id": "air_currents",
@@ -350,7 +445,8 @@
       "question": "Where is air rising that I could ride?",
       "source": "needs thermals and ridge lift in the world",
       "status": "planned",
-      "diegetic_idea": "circling birds, dust, shimmering air"
+      "diegetic_idea": "circling birds, dust, shimmering air",
+      "rating": "unrated"
     },
     {
       "id": "wind",
@@ -359,7 +455,8 @@
       "question": "Which way is the wind blowing me?",
       "source": "needs wind in the world",
       "status": "planned",
-      "diegetic_idea": "grass, smoke, leaves, flags"
+      "diegetic_idea": "grass, smoke, leaves, flags",
+      "rating": "unrated"
     },
     {
       "id": "glide_range",
@@ -368,7 +465,8 @@
       "question": "Can I reach that point without flapping?",
       "source": "height x glide ratio against the ground ahead",
       "status": "planned",
-      "diegetic_idea": "ground in reach slightly clearer than the rest"
+      "diegetic_idea": "ground in reach slightly clearer than the rest",
+      "rating": "unrated"
     },
     {
       "id": "side_clearance",
@@ -377,7 +475,8 @@
       "question": "How close are walls beside and behind me?",
       "source": "needs side distance checks",
       "status": "planned",
-      "diegetic_idea": "wind echo off walls, wingtip wash"
+      "diegetic_idea": "wind echo off walls, wingtip wash",
+      "rating": "unrated"
     },
     {
       "id": "sky_map",
@@ -386,7 +485,8 @@
       "question": "Where am I in the whole area?",
       "source": "needs an overview",
       "status": "planned",
-      "diegetic_idea": "landmarks, rivers, a remembered sense of home"
+      "diegetic_idea": "landmarks, rivers, a remembered sense of home",
+      "rating": "unrated"
     },
     {
       "id": "best_line",
@@ -395,7 +495,8 @@
       "question": "What is the best line through the next ring?",
       "source": "needs a computed route",
       "status": "planned",
-      "diegetic_idea": "a flock mate flying it ahead of you"
+      "diegetic_idea": "a flock mate flying it ahead of you",
+      "rating": "unrated"
     },
     {
       "id": "effort",
@@ -404,7 +505,8 @@
       "question": "How tired are my wings?",
       "source": "needs a stamina rule, if wanted",
       "status": "planned",
-      "diegetic_idea": "breath and heartbeat"
+      "diegetic_idea": "breath and heartbeat",
+      "rating": "unrated"
     },
     {
       "id": "landing_spot",
@@ -413,7 +515,8 @@
       "question": "Where can I land, and am I on line for it?",
       "source": "needs landing",
       "status": "planned",
-      "diegetic_idea": "a perch that catches the light"
+      "diegetic_idea": "a perch that catches the light",
+      "rating": "unrated"
     },
     {
       "id": "comfort",
@@ -422,7 +525,8 @@
       "question": "Is this manoeuvre hard on my stomach?",
       "source": "vignette level and time in hard turns",
       "status": "planned",
-      "diegetic_idea": "none: handled quietly by the vignette"
+      "diegetic_idea": "none: handled quietly by the vignette",
+      "rating": "unrated"
     }
   ]
 }

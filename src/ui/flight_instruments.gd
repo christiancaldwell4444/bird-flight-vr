@@ -31,6 +31,11 @@ const TEXT_COL := Color(1, 1, 1, 0.92)
 const TEXT_EVERY := 0.1
 ## Seconds ahead shown by the predicted path.
 const PREDICT_S := 2.0
+## Centres of the three attitude dials.
+const ROLL_DIAL := Vector3(-0.86, -0.64, -2.0)
+const PITCH_DIAL := Vector3(-1.26, -0.64, -2.0)
+const YAW_DIAL := Vector3(-1.26, -0.2, -2.0)
+const DIAL_R := 0.17
 
 ## Cockpit frame: placed at the neutral eye position, facing neutral forward.
 var frame: Node3D
@@ -48,8 +53,12 @@ var legend_label: Label3D
 var warn_label: Label3D
 var mode_label: Label3D
 var version_label: Label3D
+var dial_label: Label3D
+## Roll of the view (body space, radians): the cockpit rolls with the bird.
+var view_roll := 0.0
 ## Catalogue labels by id.
 var words: Dictionary = {}
+var dial_captions: Array[Label3D] = []
 ## Last values by catalogue id (also what QA checks).
 var live: Dictionary = {}
 var neutral := Transform3D(Basis(), Vector3(0, 1.6, 0))
@@ -107,7 +116,7 @@ func build(camera: Node3D) -> void:
 	frame.add_child(_mesh_node(guide_mesh))
 	frame.add_child(_mesh_node(bars_mesh))
 	var adi := _mesh_node(adi_mesh)
-	adi.position = Vector3(-0.86, -0.64, -DIST)
+	adi.position = ROLL_DIAL
 	frame.add_child(adi)
 	add_child(_mesh_node(lines_mesh))
 	var ret := _mesh_node(reticle_mesh)
@@ -126,7 +135,12 @@ func build(camera: Node3D) -> void:
 	legend_label = _label(Vector3(0, -0.95, -DIST), 26, mid, Color(1, 1, 1, 0.7))
 	legend_label.text = "cyan: bird's nose    magenta: your eyes    green: where you are going, and the next 2 seconds    orange: next ring, and what you ask for\n" \
 		+ "centre ring: forward (inside it your head does not steer)    left stick click: hide    right stick click: front = where I face"
-	version_label = _label(Vector3(0, 0.82, -DIST), 36, mid, Color(1.0, 0.92, 0.6))
+	version_label = _label(Vector3(0, 0.84, -DIST), 36, mid, Color(1.0, 0.92, 0.6))
+	dial_label = _label(Vector3(0, 0.77, -DIST), 32, mid, Color(1.0, 0.8, 0.5))
+	for cap in [["ROLL", ROLL_DIAL], ["PITCH", PITCH_DIAL], ["YAW", YAW_DIAL]]:
+		var l := _label((cap[1] as Vector3) + Vector3(0, -0.215, 0), 24, mid, Color(1, 1, 1, 0.7))
+		l.text = cap[0]
+		dial_captions.append(l)
 
 
 ## Sets the cockpit frame from a head pose (body space): position and yaw/pitch, never roll.
@@ -136,6 +150,11 @@ func set_neutral(head: Transform3D) -> void:
 	var pitch := asin(clampf(f.y, -1.0, 1.0))
 	neutral = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch), head.origin)
 	frame.transform = neutral
+
+
+## The cockpit's axes: neutral view, rolled with the view.
+func cockpit() -> Basis:
+	return Basis(Vector3.FORWARD, view_roll) * neutral.basis
 
 
 static func _ring(m: ImmediateMesh, c: Vector3, rx: float, ry: float, col: Color, n: int, clear: bool) -> void:
@@ -194,7 +213,7 @@ func derive(d: Dictionary, world: Dictionary) -> Dictionary:
 	o["nose_line"] = o["nose"]
 	var head: Transform3D = world["head"]
 	o["look_line"] = -head.basis.z
-	var gaze: Vector3 = neutral.basis.inverse() * (-head.basis.z)
+	var gaze: Vector3 = cockpit().inverse() * (-head.basis.z)
 	o["forward_guide"] = [rad_to_deg(atan2(gaze.x, -gaze.z)), rad_to_deg(asin(clampf(gaze.y, -1.0, 1.0)))]
 	o["heading"] = fposmod(-rad_to_deg(float(world["heading"])), 360.0)
 	o["altitude"] = float(world["altitude"])
@@ -226,6 +245,9 @@ func derive(d: Dictionary, world: Dictionary) -> Dictionary:
 	o["progress"] = [int(world.get("rings", 0)), int(world.get("ring_count", 0)), float(world.get("time", 0.0))]
 	if d.has("bank_target_deg"):
 		o["command_echo"] = [float(d["bank_target_deg"]), float(d["pitch_target_deg"])]
+	if d.get("tilt_used", false):
+		o["wing_tilt"] = [float(d["tilt_l_deg"]), float(d["tilt_r_deg"])]
+		o["wing_pitch"] = float(d["wing_pitch_deg"])
 	o["impact_warning"] = float(world.get("impact_s", INF))
 	var mode := "FLYING"
 	if world["perched"]:
@@ -237,6 +259,11 @@ func derive(d: Dictionary, world: Dictionary) -> Dictionary:
 	elif speed < 1.0:
 		mode = "HOVER"
 	o["mode"] = mode
+	if d.has("turn_asked_deg"):
+		o["pitch_dial"] = [float(o["nose"]), float(d["pitch_target_deg"]), rad_to_deg(asin(clampf(climb / speed, -1.0, 1.0))) if speed > 1.0 else 0.0]
+		o["yaw_dial"] = [float(o["slip"]) if speed > 1.0 else 0.0, turn, float(d["turn_asked_deg"])]
+	if world.get("dial", "") != "":
+		o["dial"] = world["dial"]
 	o["version"] = str(world.get("version", ""))
 	return o
 
@@ -263,6 +290,7 @@ func _write_text() -> void:
 	var l := live
 	var w := words
 	version_label.text = l["version"]
+	dial_label.text = l.get("dial", "")
 	var trend: float = l["speed_trend"]
 	speed_label.text = "%s\n%d m/s %s" % [w["speed"], int(round(l["speed"])), "▲" if trend > 0.7 else ("▼" if trend < -0.7 else " ")]
 	var vt: float = l["vertical_trend"]
@@ -288,6 +316,8 @@ func _write_text() -> void:
 		rows.append("%s %d° %s%s" % [w["bank"], int(round(absf(bank))), side.call(bank),
 			"  (%s %d° %s)" % [w["command_echo"], int(round(absf(echo[0]))), side.call(echo[0])] if echo.size() > 0 else ""])
 	rows.append("%s %+d°%s" % [w["nose"], int(round(l["nose"])), "  (%s %+d°)" % [w["command_echo"], int(round(echo[1]))] if echo.size() > 0 else ""])
+	if l.has("wing_tilt"):
+		rows.append("%s L %+d°  R %+d°" % [w["wing_tilt"], int(round(l["wing_tilt"][0])), int(round(l["wing_tilt"][1]))])
 	if l.has("arms_live"):
 		rows.append("%s %s" % [w["arms_live"], "STEERING" if l["arms_live"] > 0.5 else "RESTING (not steering)"])
 	panel_label.text = "\n".join(rows)
@@ -315,9 +345,13 @@ func _write_text() -> void:
 
 ## Redraws everything; see derive() for d and world.
 func refresh(d: Dictionary, world: Dictionary) -> void:
+	view_roll = float(world.get("view_roll", 0.0))
+	frame.transform = Transform3D(cockpit(), neutral.origin)
 	live = derive(d, world)
 	var perched: bool = world["perched"]
 	# The perch shows the version list and controls card instead of the panels.
+	for l in dial_captions:
+		l.visible = not perched
 	for l in [speed_label, alt_label, panel_label, turn_label, warn_label, legend_label, mode_label]:
 		l.visible = not perched
 	adi_mesh.clear_surfaces()
@@ -344,7 +378,7 @@ func _draw_guide(d: Dictionary, _head: Transform3D) -> void:
 	_ring(guide_mesh, Vector3(0, 0, -DIST), tan(deg_to_rad(fy)) * DIST, tan(deg_to_rad(fp)) * DIST, col, 48, true)
 	_seg(guide_mesh, [Vector3(-0.06, 0, -DIST), Vector3(0.06, 0, -DIST), Vector3(0, -0.06, -DIST), Vector3(0, 0.06, -DIST)], col)
 	if live.has("next_ring"):
-		var to: Vector3 = neutral.basis.inverse() * (live["next_ring"][2] as Vector3)
+		var to: Vector3 = cockpit().inverse() * (live["next_ring"][2] as Vector3)
 		var off := rad_to_deg(acos(clampf(-to.normalized().z, -1.0, 1.0)))
 		if off > 20.0:
 			var dir := Vector3(to.x, to.y, 0)
@@ -403,16 +437,58 @@ func _draw_attitude() -> void:
 	var bank: float = live["attitude"][0]
 	var nose: float = live["attitude"][1]
 	_dial_horizon(bank, nose, r * 0.95, Color(0.55, 0.8, 1.0), true)
+	if live.has("pitch_dial"):
+		_draw_pitch_dial(live["pitch_dial"])
+		_draw_yaw_dial(live["yaw_dial"])
 	if live.has("command_echo"):
 		_dial_horizon(live["command_echo"][0], live["command_echo"][1], r * 0.6, ASK_COL, false)
 	_seg(adi_mesh, [Vector3(-0.07, 0, 0), Vector3(-0.02, 0, 0), Vector3(0.02, 0, 0), Vector3(0.07, 0, 0),
 		Vector3(-0.02, 0, 0), Vector3(0, -0.015, 0), Vector3(0, -0.015, 0), Vector3(0.02, 0, 0)], Color(1, 0.85, 0.2))
+	if live.has("wing_tilt"):
+		# Each wing from its tip: level = resting angle, front edge (inner end) up = tilted back.
+		for side in [0, 1]:
+			var c := Vector3(-0.235 if side == 0 else 0.235, 0, 0)
+			var t := deg_to_rad(clampf(live["wing_tilt"][side], -70.0, 70.0))
+			var front := Vector3(cos(t) * (1.0 if side == 0 else -1.0), sin(t), 0) * 0.05
+			_seg(adi_mesh, [c - Vector3(0.05, 0, 0), c + Vector3(0.05, 0, 0)], DIM_COL)
+			_seg(adi_mesh, [c - front, c + front], ASK_COL)
 	if live.has("slip"):
 		# A string tied at the top, blown away from the side the bird slides to.
 		var top := Vector3(0, 0.30, 0)
 		var a := deg_to_rad(clampf(live["slip"] * 3.0, -60.0, 60.0))
 		_seg(adi_mesh, [top, top + Vector3(sin(a), -cos(a), 0) * 0.1], Color(1.0, 0.5, 0.5) if absf(live["slip"]) > 10.0 else Color.WHITE)
 		_seg(adi_mesh, [top + Vector3(0, -0.11, 0), top + Vector3(0, -0.125, 0)], DIM_COL)
+
+
+## Side view, the bird facing right: cyan = nose, orange = nose asked for,
+## green = where the path really climbs or sinks, against a level horizon.
+func _draw_pitch_dial(v: Array) -> void:
+	var c := PITCH_DIAL - ROLL_DIAL
+	_ring(adi_mesh, c, DIAL_R, DIAL_R, Color(1, 1, 1, 0.8), 40, false)
+	_seg(adi_mesh, [c + Vector3(-DIAL_R, 0, 0), c + Vector3(DIAL_R, 0, 0)], DIM_COL)
+	var at := func(deg: float, r: float) -> Vector3: return c + Vector3(cos(deg_to_rad(deg)), sin(deg_to_rad(deg)), 0) * r
+	_seg(adi_mesh, [at.call(v[1], 0.6 * DIAL_R), at.call(v[1], DIAL_R)], ASK_COL)
+	_seg(adi_mesh, [at.call(v[2], 0.8 * DIAL_R), at.call(v[2], 1.25 * DIAL_R)], PATH_COL)
+	var nose: Vector3 = at.call(v[0], 0.9 * DIAL_R)
+	var tail: Vector3 = at.call(v[0] + 180.0, 0.5 * DIAL_R)
+	var fin: Vector3 = tail + (nose - tail).normalized().rotated(Vector3.BACK, PI * 0.6) * 0.04
+	_seg(adi_mesh, [tail, nose, tail, fin], NOSE_COL)
+
+
+## Top view, the nose always up: green = the way the bird really travels (its
+## slip, three times enlarged); on the rim cyan = turn rate, orange = turn
+## asked for (a quarter of the rim = 50 degrees a second).
+func _draw_yaw_dial(v: Array) -> void:
+	var c := YAW_DIAL - ROLL_DIAL
+	_ring(adi_mesh, c, DIAL_R, DIAL_R, Color(1, 1, 1, 0.8), 40, false)
+	# + = clockwise from straight up.
+	var at := func(deg: float, r: float) -> Vector3: return c + Vector3(sin(deg_to_rad(deg)), cos(deg_to_rad(deg)), 0) * r
+	_seg(adi_mesh, [at.call(0.0, 0.9 * DIAL_R), at.call(0.0, 1.1 * DIAL_R)], DIM_COL)
+	var travel := clampf(-float(v[0]) * 3.0, -80.0, 80.0)
+	_seg(adi_mesh, [at.call(travel, 0.1 * DIAL_R), at.call(travel, 0.85 * DIAL_R)], PATH_COL)
+	_seg(adi_mesh, [at.call(180.0, 0.45 * DIAL_R), at.call(0.0, 0.6 * DIAL_R), c + Vector3(-0.07, 0, 0), c + Vector3(0.07, 0, 0)], NOSE_COL)
+	_seg(adi_mesh, [at.call(v[2] * 1.8, 0.75 * DIAL_R), at.call(v[2] * 1.8, DIAL_R)], ASK_COL)
+	_seg(adi_mesh, [at.call(v[1] * 1.8, DIAL_R), at.call(v[1] * 1.8, 1.25 * DIAL_R)], NOSE_COL)
 
 
 func _dial_horizon(bank: float, nose: float, half: float, col: Color, ground_tick: bool) -> void:

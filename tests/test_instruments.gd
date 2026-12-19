@@ -23,8 +23,8 @@ func test_catalogue_entries_are_complete() -> void:
 			assert_str(e[k]).override_failure_message("%s lacks %s" % [e["id"], k]).is_not_empty()
 
 
-func test_every_shown_entry_has_a_live_value_in_v4() -> void:
-	for id in ["v4-a", "v4-b", "v4-c"]:
+func test_every_shown_entry_has_a_live_value_in_v5() -> void:
+	for id in ["v5-a", "v5-b", "v5-c", "v5-d"]:
 		Main.boot_mode = "bot"
 		Main.boot_version = id
 		var main: Main = MAIN.instantiate()
@@ -36,6 +36,9 @@ func test_every_shown_entry_has_a_live_value_in_v4() -> void:
 			bird._physics_process(1.0 / 72.0)
 		for e in _entries():
 			if e["status"] == "shown":
+				if e.has("only_in") and not id in e["only_in"]:
+					assert_bool(bird.instruments.live.has(e["id"])).override_failure_message("%s: %s does nothing here" % [id, e["id"]]).is_false()
+					continue
 				assert_bool(bird.instruments.live.has(e["id"])).override_failure_message("%s: %s has no live value" % [id, e["id"]]).is_true()
 		assert_str(bird.instruments.version_label.text).contains("Y = next, B = previous")
 		assert_float(bird.instruments.live["speed"]).is_greater(1.0)
