@@ -1,0 +1,18 @@
+{
+  "_note": "v6: overrides O2 and O3 (Luna, 2026-12-19) let the view roll with the bank and pitch with the nose, each at most its share, rates capped. Everything else as v5.",
+  "C1_max_rig_roll_pitch_deg": 0.01,
+  "C2_max_yaw_rate_deg": 51.0,
+  "C2_max_yaw_accel_deg": 110.0,
+  "C3_max_tangential_accel": 21.0,
+  "C3_brief_accel_threshold": 10.0,
+  "C3_max_share_above_threshold": 0.75,
+  "C4_min_fade_at_contact": 0.99,
+  "C5_vignette_trigger_yaw_deg": 25.0,
+  "C5_vignette_max_radius_when_triggered": 0.9,
+  "C5_vignette_response_s": 0.3,
+  "C8_max_speed_while_perched": 0.01,
+  "C1_view_roll_max_bank_deg": 60.0,
+  "C1_view_roll_max_rate_deg": 121.0,
+  "C1_view_pitch_max_nose_deg": 80.0,
+  "C1_view_pitch_max_rate_deg": 121.0
+}

@@ -1,30 +1,8 @@
 {
-  "_note": "Playable versions in this build, shown in this order in the in-game list. Rule (Luna, 2026-12-14): every build holds the current iteration plus the previous two, no more. Each entry names its own controller, tuning, comfort limits and QA files, so a version is frozen by never editing its files. Older iterations drop off the list (their folders can then be deleted). Entries of the same iteration are variants: switching between them is instant in mid-air. 'card' is the controls card shown on the perch. 'hidden' entries stay in the files but leave the in-game list and the QA pilot runs. 'dial' is one value the player steps with the right stick; its key is a tuning key of that version.",
+  "_note": "Playable versions in this build, shown in this order in the in-game list. Rule (Luna, 2026-12-14): every build holds the current iteration plus the previous two, no more. Each entry names its own controller, tuning, comfort limits and QA files, so a version is frozen by never editing its files. Older iterations drop off the list (their folders can then be deleted). Entries of the same iteration are variants: switching between them is instant in mid-air. 'card' is the controls card shown on the perch. 'hidden' entries stay in the files but leave the in-game list and the QA pilot runs. 'dial' is one value the player steps with the right stick; its key is a tuning key of that version, shown through 'format' or one of its 'texts' per step.",
   "max_iterations": 3,
-  "default": "v5-a",
+  "default": "v6-0",
   "versions": [
-    {
-      "id": "v3",
-      "iteration": 3,
-      "label": "v3 RC bird: arms roll, head points the nose",
-      "controller": "res://src/versions/v3/v3_controller.gd",
-      "tuning": "res://data/v3/flight_tuning.json",
-      "variant": "",
-      "limits": "res://data/v3/comfort_limits.json",
-      "scenarios": "res://data/v3/qa_scenarios.json",
-      "autopilot": "res://src/qa/autopilots/v3_autopilot.gd",
-      "qa_input": "pose",
-      "control_spec": "res://data/v3/control_spec.json",
-      "canary_controller": "res://src/qa/canaries/v3_canary_controller.gd",
-      "card": [
-        "Right trigger: fly forward",
-        "Left trigger: glide (hold)",
-        "Arm tilt: bank, turns you at any speed",
-        "Head: points the nose, slowly",
-        "Arms wide: brake and hover",
-        "Arms down: hover"
-      ]
-    },
     {
       "id": "v4-a",
       "label": "v4-A Lift turn: hold left trigger to glide",
@@ -126,7 +104,8 @@
       "tuning": "res://data/v5/flight_tuning.json",
       "autopilot": "res://src/qa/autopilots/v5_autopilot.gd",
       "qa_input": "pose",
-      "canary_controller": "res://src/qa/canaries/v5_canary_controller.gd"
+      "canary_controller": "res://src/qa/canaries/v5_canary_controller.gd",
+      "hidden": true
     },
     {
       "id": "v5-b",
@@ -161,7 +140,8 @@
       "tuning": "res://data/v5/flight_tuning.json",
       "autopilot": "res://src/qa/autopilots/v5_autopilot.gd",
       "qa_input": "pose",
-      "canary_controller": "res://src/qa/canaries/v5_canary_controller.gd"
+      "canary_controller": "res://src/qa/canaries/v5_canary_controller.gd",
+      "hidden": true
     },
     {
       "id": "v5-c",
@@ -196,7 +176,8 @@
       "tuning": "res://data/v5/flight_tuning.json",
       "autopilot": "res://src/qa/autopilots/v5_autopilot.gd",
       "qa_input": "pose",
-      "canary_controller": "res://src/qa/canaries/v5_canary_controller.gd"
+      "canary_controller": "res://src/qa/canaries/v5_canary_controller.gd",
+      "hidden": true
     },
     {
       "id": "v5-d",
@@ -232,6 +213,176 @@
       "autopilot": "res://src/qa/autopilots/v5_autopilot.gd",
       "qa_input": "pose",
       "canary_controller": "res://src/qa/canaries/v5_canary_controller.gd"
+    },
+    {
+      "id": "v6-0",
+      "label": "v6-0 Combined: all of v5 in one",
+      "variant": "combined",
+      "scenarios": "res://data/v6/qa_scenarios_0.json",
+      "control_spec": "res://data/v6/control_spec_0.json",
+      "card": [
+        "Wings steer everything, as in v5-D",
+        "Arms in: wings steer lightly.  Arms out: strongly",
+        "Head always steers a little, arms in or out",
+        "Arm width also changes lift and thrust, as in v5",
+        "Your view rolls and pitches with the bird",
+        "Left stick up or down: how much it pitches"
+      ],
+      "iteration": 6,
+      "controller": "res://src/versions/v6/v6_controller.gd",
+      "tuning": "res://data/v6/flight_tuning.json",
+      "autopilot": "res://src/qa/autopilots/v6_autopilot.gd",
+      "qa_input": "pose",
+      "canary_controller": "res://src/qa/canaries/v6_canary_controller.gd",
+      "limits": "res://data/v6/comfort_limits.json"
+    },
+    {
+      "id": "v6-a",
+      "label": "v6-A Arms in or out: wing control only",
+      "variant": "control",
+      "scenarios": "res://data/v6/qa_scenarios_a.json",
+      "control_spec": "res://data/v6/control_spec_a.json",
+      "card": [
+        "As v6-0, but arm width never changes your speed",
+        "Arms in: wings steer lightly.  Arms out: strongly",
+        "Head always steers a little, arms in or out",
+        "Dial (right stick): how far apart light and strong are",
+        "Left stick: view pitch"
+      ],
+      "dial": {
+        "key": "authority_range",
+        "label": "wing control",
+        "steps": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "default": 3,
+        "texts": [
+          "arms in 60%, arms out 115%",
+          "arms in 35%, arms out 130%",
+          "arms in 15%, arms out 145%",
+          "arms in 5%, arms out 170%",
+          "arms in 0%, arms out 200%"
+        ]
+      },
+      "iteration": 6,
+      "controller": "res://src/versions/v6/v6_controller.gd",
+      "tuning": "res://data/v6/flight_tuning.json",
+      "autopilot": "res://src/qa/autopilots/v6_autopilot.gd",
+      "qa_input": "pose",
+      "canary_controller": "res://src/qa/canaries/v6_canary_controller.gd",
+      "limits": "res://data/v6/comfort_limits.json"
+    },
+    {
+      "id": "v6-b",
+      "label": "v6-B Arms out: control and drag",
+      "variant": "drag",
+      "scenarios": "res://data/v6/qa_scenarios_b.json",
+      "control_spec": "res://data/v6/control_spec_b.json",
+      "card": [
+        "As v6-A, and NEW: arms out meet more air",
+        "You feel it at speed, above all in a dive",
+        "Arms in: slip through the air",
+        "Dial (right stick): drag with arms out",
+        "Left stick: view pitch"
+      ],
+      "dial": {
+        "key": "wing_drag_max",
+        "label": "drag, arms out",
+        "steps": [
+          1.5,
+          3.0,
+          5.0,
+          8.0,
+          12.0
+        ],
+        "default": 5.0,
+        "format": "%.1f"
+      },
+      "iteration": 6,
+      "controller": "res://src/versions/v6/v6_controller.gd",
+      "tuning": "res://data/v6/flight_tuning.json",
+      "autopilot": "res://src/qa/autopilots/v6_autopilot.gd",
+      "qa_input": "pose",
+      "canary_controller": "res://src/qa/canaries/v6_canary_controller.gd",
+      "limits": "res://data/v6/comfort_limits.json"
+    },
+    {
+      "id": "v6-c",
+      "label": "v6-C Arms out: control and thrust",
+      "variant": "thrust",
+      "scenarios": "res://data/v6/qa_scenarios_c.json",
+      "control_spec": "res://data/v6/control_spec_c.json",
+      "card": [
+        "As v6-A, and NEW: arms out push harder",
+        "Arms in: the right trigger does nothing",
+        "Spread your arms to take off",
+        "Dial (right stick): thrust with arms out",
+        "Left stick: view pitch"
+      ],
+      "dial": {
+        "key": "width_thrust_max",
+        "label": "thrust, arms out",
+        "steps": [
+          1.0,
+          1.5,
+          2.0,
+          2.5,
+          3.0
+        ],
+        "default": 2.0,
+        "format": "%.1f"
+      },
+      "iteration": 6,
+      "controller": "res://src/versions/v6/v6_controller.gd",
+      "tuning": "res://data/v6/flight_tuning.json",
+      "autopilot": "res://src/qa/autopilots/v6_autopilot.gd",
+      "qa_input": "pose",
+      "canary_controller": "res://src/qa/canaries/v6_canary_controller.gd",
+      "limits": "res://data/v6/comfort_limits.json"
+    },
+    {
+      "id": "v6-d",
+      "label": "v6-D Arms out: control, drag and thrust",
+      "variant": "drag_and_thrust",
+      "scenarios": "res://data/v6/qa_scenarios_d.json",
+      "control_spec": "res://data/v6/control_spec_d.json",
+      "card": [
+        "v6-A plus B's drag plus C's thrust",
+        "Arms out: strong push, more air resistance",
+        "Arms in: no push, slips through the air",
+        "Dial (right stick): more drag or more thrust",
+        "Left stick: view pitch"
+      ],
+      "dial": {
+        "key": "balance",
+        "label": "drag against thrust",
+        "steps": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "default": 3,
+        "texts": [
+          "drag 12, thrust 1",
+          "drag 8, thrust 1.5",
+          "drag 5, thrust 2",
+          "drag 3, thrust 2.5",
+          "drag 1.5, thrust 3"
+        ]
+      },
+      "iteration": 6,
+      "controller": "res://src/versions/v6/v6_controller.gd",
+      "tuning": "res://data/v6/flight_tuning.json",
+      "autopilot": "res://src/qa/autopilots/v6_autopilot.gd",
+      "qa_input": "pose",
+      "canary_controller": "res://src/qa/canaries/v6_canary_controller.gd",
+      "limits": "res://data/v6/comfort_limits.json"
     }
   ]
 }

@@ -99,6 +99,17 @@ func view_roll() -> float:
 	return 0.0
 
 
+## Pitch of the player's view, radians, + = looking up. Only versions with a
+## logged override of comfort rule C1 return anything but 0 (ledger O3).
+func view_pitch() -> float:
+	return 0.0
+
+
+## What the perch tells the player to do to take off.
+func perch_hint() -> String:
+	return "Face where you want to go, then pull the right trigger"
+
+
 ## Sets the version's one live-tunable value (data/versions.json "dial").
 func set_dial(key: String, value: float) -> void:
 	cfg[key] = value

@@ -8,8 +8,9 @@ extends CharacterBody3D
 ## (data/versions.json); this rig only gathers input, moves, and keeps comfort.
 ##
 ## Comfort rules it enforces for every version (design/ledger.md):
-##   C1 only yaw is ever applied to the rig, never roll or pitch. One logged
-##      override (O2): a version may roll the view through view_roll().
+##   C1 only yaw is ever applied to the rig, never roll or pitch. Two logged
+##      overrides: a version may roll the view through view_roll() (O2) and
+##      pitch it through view_pitch() (O3), both about the player's own head.
 ##   C4 a crash fades to black before contact and never clips through walls.
 ##   C5 the vignette closes with turning and acceleration.
 ##   C6 a beak gives a fixed reference in the lower view.
@@ -70,7 +71,7 @@ var frame := BodyFrame.new()
 var _align_pending := true
 ## Seconds the bird's front takes to follow the player's facing on a perch.
 const PERCH_FOLLOW_S := 0.2
-## Fastest the view rolls back to level (or in) after a version switch, degrees per second.
+## Fastest the view rolls or pitches back to level (or in) after a version switch, degrees per second.
 const VIEW_EASE_DEG := 60.0
 ## Right stick: how far counts as a flick, and how far back re-arms it.
 const FLICK_ON := 0.7
@@ -79,9 +80,17 @@ const FLICK_OFF := 0.3
 var view_roll := 0.0
 var _view_easing := false
 var _last_view_roll := 0.0
-var _flick_armed := true
+## Pitch of the view right now, radians, + = up (0 except in versions with view_pitch()).
+var view_pitch := 0.0
+var _last_view_pitch := 0.0
+## Each stick re-arms by itself: [left, right].
+var _flick_armed := [true, true]
 ## Dial values the player chose, by version id, kept for the session.
 var dials: Dictionary = {}
+## Steps of the view-pitch share (left stick) and the chosen one, shared by all
+## versions whose view pitches; NAN = as tuned.
+const VIEW_PITCH_STEPS := [0.0, 0.25, 0.5, 0.75, 1.0]
+var view_pitch_share := NAN
 
 
 func setup(p_mode: String, p_course: Course, p_version: String) -> void:
@@ -102,6 +111,8 @@ func _use_version(id: String) -> void:
 	cfg = controller.cfg
 	if entry.has("dial"):
 		controller.set_dial(entry["dial"]["key"], dial_value())
+	if cfg.has("view_pitch_share") and not is_nan(view_pitch_share):
+		controller.set_dial("view_pitch_share", view_pitch_share)
 	version_list.refresh(version_id)
 
 
@@ -148,7 +159,33 @@ func dial_line() -> String:
 	if not entry.has("dial"):
 		return ""
 	var d: Dictionary = entry["dial"]
-	return "DIAL (right stick up/down): %s  %s" % [d["label"], str(d["format"]) % (dial_value() * float(d.get("scale", 1.0)))]
+	var text := ""
+	if d.has("texts"):
+		text = d["texts"][(d["steps"] as Array).map(func(x): return float(x)).find(dial_value())]
+	else:
+		text = str(d["format"]) % (dial_value() * float(d.get("scale", 1.0)))
+	return "DIAL (right stick up/down): %s  %s" % [d["label"], text]
+
+
+## Steps how much of the bird's pitch the view follows, up (+1) or down (-1).
+func step_view_pitch(dir: int) -> void:
+	if not cfg.has("view_pitch_share"):
+		return
+	var i := 0
+	for k in VIEW_PITCH_STEPS.size():
+		if absf(VIEW_PITCH_STEPS[k] - float(cfg["view_pitch_share"])) < absf(VIEW_PITCH_STEPS[i] - float(cfg["view_pitch_share"])):
+			i = k
+	view_pitch_share = VIEW_PITCH_STEPS[clampi(i + dir, 0, VIEW_PITCH_STEPS.size() - 1)]
+	controller.set_dial("view_pitch_share", view_pitch_share)
+	# A new share eases in like a version switch does.
+	_view_easing = true
+
+
+## The view-pitch setting as shown on the instruments ("" where the view never pitches).
+func view_pitch_line() -> String:
+	if not cfg.has("view_pitch_share"):
+		return ""
+	return "VIEW PITCH (left stick up/down): %d%%" % int(round(float(cfg["view_pitch_share"]) * 100.0))
 
 
 ## Moves through the version list (+1 next, -1 previous), wrapping.
@@ -262,6 +299,8 @@ func place(pos: Vector3, p_heading: float) -> void:
 	global_basis = Basis(Vector3.UP, controller.heading)
 	view_roll = 0.0
 	_last_view_roll = 0.0
+	view_pitch = 0.0
+	_last_view_pitch = 0.0
 	_align_pending = true
 
 
@@ -276,32 +315,40 @@ func _head_valid() -> bool:
 	return p != null and p.has_tracking_data
 
 
-## Head pose in the rig's space, as seen (with any view roll).
+## Head pose in the rig's space, as seen (with any view tilt).
 func head_pose() -> Transform3D:
 	return origin.transform * camera.transform
 
 
-## Head pose in body space: what the player's neck does, without view roll.
+## Head pose in body space: what the player's neck does, without view tilt.
 func body_head() -> Transform3D:
 	return frame.xform * camera.transform
 
 
-## Places the tracking space: body frame, then the view roll about the line of
-## flight through the head, so the head itself never moves sideways.
+## How the view is tilted with the bird: pitch, then roll about the pitched line of flight.
+func view_tilt() -> Basis:
+	return Basis(Vector3.RIGHT, view_pitch) * Basis(Vector3.FORWARD, view_roll)
+
+
+## Places the tracking space: body frame, then the view tilt about the head, so
+## the head itself never moves.
 func _place_origin() -> void:
 	var p := body_head().origin
-	origin.transform = Transform3D(Basis(), p) * Transform3D(Basis(Vector3.FORWARD, view_roll), Vector3.ZERO) \
+	origin.transform = Transform3D(Basis(), p) * Transform3D(view_tilt(), Vector3.ZERO) \
 		* Transform3D(Basis(), -p) * frame.xform
 
 
-func _roll_view(dt: float) -> void:
+func _tilt_view(dt: float) -> void:
 	var want := controller.view_roll()
+	var want_pitch := controller.view_pitch()
 	if _view_easing:
 		view_roll = move_toward(view_roll, want, deg_to_rad(VIEW_EASE_DEG) * dt)
-		_view_easing = not is_equal_approx(view_roll, want)
+		view_pitch = move_toward(view_pitch, want_pitch, deg_to_rad(VIEW_EASE_DEG) * dt)
+		_view_easing = not (is_equal_approx(view_roll, want) and is_equal_approx(view_pitch, want_pitch))
 	else:
 		view_roll = want
-	if view_roll != 0.0 or _last_view_roll != 0.0:
+		view_pitch = want_pitch
+	if view_roll != 0.0 or _last_view_roll != 0.0 or view_pitch != 0.0 or _last_view_pitch != 0.0:
 		_place_origin()
 
 
@@ -347,6 +394,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			step_dial(1)
 		elif event.physical_keycode == KEY_BRACKETLEFT:
 			step_dial(-1)
+		elif event.physical_keycode == KEY_PERIOD:
+			step_view_pitch(1)
+		elif event.physical_keycode == KEY_COMMA:
+			step_view_pitch(-1)
 
 
 ## Makes where the player faces now the bird's front, behind a short blink
@@ -357,13 +408,17 @@ func recenter() -> void:
 	_apply_fade()
 
 
-## Right stick up or down: one dial step per flick.
-func _read_flick(y: float) -> void:
-	if _flick_armed and absf(y) > FLICK_ON:
-		_flick_armed = false
-		step_dial(1 if y > 0.0 else -1)
+## A stick pushed up or down: one step per flick. Right (hand 1) = the dial,
+## left (hand 0) = the view-pitch share.
+func _read_flick(y: float, hand: int = 1) -> void:
+	if _flick_armed[hand] and absf(y) > FLICK_ON:
+		_flick_armed[hand] = false
+		if hand == 1:
+			step_dial(1 if y > 0.0 else -1)
+		else:
+			step_view_pitch(1 if y > 0.0 else -1)
 	elif absf(y) < FLICK_OFF:
-		_flick_armed = true
+		_flick_armed[hand] = true
 
 
 func _gather_input(dt: float) -> Dictionary:
@@ -383,7 +438,8 @@ func _gather_input(dt: float) -> Dictionary:
 			input["tracked"] = left.get_has_tracking_data() and right.get_has_tracking_data()
 			input["lt"] = left.get_float(&"trigger")
 			input["rt"] = right.get_float(&"trigger")
-			_read_flick(right.get_vector2(&"primary").y)
+			_read_flick(right.get_vector2(&"primary").y, 1)
+			_read_flick(left.get_vector2(&"primary").y, 0)
 		_:
 			input["intent"] = controller.desktop_intent(dt)
 	return input
@@ -416,7 +472,7 @@ func _physics_process(dt: float) -> void:
 	var input := frame.to_body(raw)
 	var prev_head := camera.global_position
 	var vel := controller.step(input, dt)
-	_roll_view(dt)
+	_tilt_view(dt)
 	if not controller.perched:
 		flight_time += dt
 	var tel := controller.telemetry(_last_speed, dt)
@@ -440,6 +496,7 @@ func _physics_process(dt: float) -> void:
 	_update_instruments(dt)
 	_record(input.get("intent", {}), tel)
 	_last_view_roll = view_roll
+	_last_view_pitch = view_pitch
 	if recorder:
 		recorder.log_tick(self, input, dt)
 
@@ -465,7 +522,7 @@ func _update_instruments(dt: float) -> void:
 		"altitude": altitude, "heading": controller.heading, "dt": dt, "head": head_pose(), "ring": ring,
 		"rings": course.next_ring if course else 0, "ring_count": course.ring_centers.size() if course else 0,
 		"time": flight_time, "impact_s": impact, "perched": controller.perched, "version": VersionList.line(version_id),
-		"dial": dial_line(), "view_roll": view_roll,
+		"dial": dial_line(), "view_roll": view_roll, "view_pitch": view_pitch, "view_pitch_line": view_pitch_line(),
 	})
 
 
@@ -504,15 +561,15 @@ func _apply_fade() -> void:
 
 func _process(dt: float) -> void:
 	version_list.tick(dt, controller.perched, neutral_head.origin)
-	version_list.rotation.z = -view_roll
+	version_list.basis = view_tilt()
 
 
 func _update_comfort(dt: float) -> void:
 	# C5: close with yaw rate and acceleration, open again after a short hold.
 	var yaw_part := absf(rad_to_deg(controller.yaw_rate)) / float(cfg["vignette_yaw_full_deg"])
 	var accel_part := absf(_tangential) / float(cfg["vignette_accel_full"])
-	# A rolling view closes it too (only versions with view_roll()).
-	var roll_part := absf(rad_to_deg(view_roll - _last_view_roll)) / dt / float(cfg.get("view_roll_rate_deg", 120.0))
+	# A rolling or pitching view closes it too (only versions with view_roll() or view_pitch()).
+	var roll_part := rad_to_deg(maxf(absf(view_roll - _last_view_roll), absf(view_pitch - _last_view_pitch))) / dt / float(cfg.get("view_roll_rate_deg", 120.0))
 	var closure := clampf(maxf(maxf(yaw_part, roll_part), accel_part) * float(cfg["vignette_strength"]), 0.0, 1.0)
 	var target := 1.0 - closure * (1.0 - float(cfg["vignette_min_radius"]))
 	if target < vignette_radius:
@@ -534,7 +591,7 @@ func _update_hud() -> void:
 	if extra != "":
 		line += "    " + extra
 	if controller.perched:
-		line = "Face where you want to go, then pull the right trigger"
+		line = controller.perch_hint()
 	elif course and course.finished():
 		line += "    Course complete!  X: back to the last ring"
 	hud.text = line
@@ -563,7 +620,9 @@ func _record(intent: Dictionary = {}, tel: Dictionary = {}) -> void:
 		"view_roll_o2": 1 if controller.cfg.get("view_rolls", false) or _view_easing else 0,
 		"view_roll_easing": 1 if _view_easing else 0,
 		"view_roll_share": float(cfg.get("view_roll_share", 0.0)) if cfg.get("view_rolls", false) else 0.0,
-		"rig_pitch_deg": rad_to_deg(e.x),
+		"rig_pitch_deg": rad_to_deg(e.x) + rad_to_deg(view_pitch),
+		"view_pitch_rate_deg": rad_to_deg(view_pitch - _last_view_pitch) / get_physics_process_delta_time(),
+		"view_pitch_share": float(cfg.get("view_pitch_share", 0.0)),
 		"vignette": vignette_radius,
 		"fade": fade,
 		"contact": 1 if contact_this_tick else 0,
