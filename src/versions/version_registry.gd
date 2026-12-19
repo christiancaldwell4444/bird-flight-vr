@@ -14,9 +14,9 @@ static func data() -> Dictionary:
 	return Tuning.read(PATH)
 
 
-## Entries in menu order.
+## Entries in menu order (those marked "hidden" are left out).
 static func entries() -> Array:
-	return data()["versions"]
+	return data()["versions"].filter(func(e): return not e.get("hidden", false))
 
 
 ## The entry with this id, or the default entry when id is "" or unknown.

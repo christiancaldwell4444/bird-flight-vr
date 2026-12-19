@@ -8,7 +8,8 @@ extends CharacterBody3D
 ## (data/versions.json); this rig only gathers input, moves, and keeps comfort.
 ##
 ## Comfort rules it enforces for every version (design/ledger.md):
-##   C1 only yaw is ever applied to the rig, never roll or pitch.
+##   C1 only yaw is ever applied to the rig, never roll or pitch. One logged
+##      override (O2): a version may roll the view through view_roll().
 ##   C4 a crash fades to black before contact and never clips through walls.
 ##   C5 the vignette closes with turning and acceleration.
 ##   C6 a beak gives a fixed reference in the lower view.
@@ -69,6 +70,18 @@ var frame := BodyFrame.new()
 var _align_pending := true
 ## Seconds the bird's front takes to follow the player's facing on a perch.
 const PERCH_FOLLOW_S := 0.2
+## Fastest the view rolls back to level (or in) after a version switch, degrees per second.
+const VIEW_EASE_DEG := 60.0
+## Right stick: how far counts as a flick, and how far back re-arms it.
+const FLICK_ON := 0.7
+const FLICK_OFF := 0.3
+## Roll of the view right now, radians (0 except in versions with view_roll()).
+var view_roll := 0.0
+var _view_easing := false
+var _last_view_roll := 0.0
+var _flick_armed := true
+## Dial values the player chose, by version id, kept for the session.
+var dials: Dictionary = {}
 
 
 func setup(p_mode: String, p_course: Course, p_version: String) -> void:
@@ -87,18 +100,20 @@ func _use_version(id: String) -> void:
 	version_id = entry["id"]
 	controller = VersionRegistry.make_controller(entry)
 	cfg = controller.cfg
+	if entry.has("dial"):
+		controller.set_dial(entry["dial"]["key"], dial_value())
 	version_list.refresh(version_id)
 
 
 ## Switches to another version: fade, then re-perch on the last ring passed.
 ## Physics state never carries across versions.
-## Variants of the same iteration swap instantly in mid-air instead, keeping
-## all flight state, so they can be compared back to back.
+## Versions that can take over each other's flight (adopt()) swap instantly in
+## mid-air instead, keeping all flight state, to be compared back to back.
 func switch_version(id: String) -> void:
 	var old := controller
-	var old_iteration := int(entry.get("iteration", -1))
 	_use_version(id)
-	if int(entry["iteration"]) == old_iteration and controller.adopt(old):
+	_view_easing = true
+	if controller.adopt(old):
 		version_list.flash()
 		return
 	respawn()
@@ -106,6 +121,34 @@ func switch_version(id: String) -> void:
 	crash_state = "fading_in"
 	_apply_fade()
 	version_list.flash()
+
+
+## The current version's dial value (NAN if it has none).
+func dial_value() -> float:
+	if not entry.has("dial"):
+		return NAN
+	return float(dials.get(version_id, entry["dial"]["default"]))
+
+
+## Steps the dial up (+1) or down (-1), stopping at its ends.
+func step_dial(dir: int) -> void:
+	if not entry.has("dial"):
+		return
+	var steps: Array = entry["dial"]["steps"]
+	var i := 0
+	for k in steps.size():
+		if absf(float(steps[k]) - dial_value()) < absf(float(steps[i]) - dial_value()):
+			i = k
+	dials[version_id] = float(steps[clampi(i + dir, 0, steps.size() - 1)])
+	controller.set_dial(entry["dial"]["key"], dial_value())
+
+
+## The dial as shown on the instruments.
+func dial_line() -> String:
+	if not entry.has("dial"):
+		return ""
+	var d: Dictionary = entry["dial"]
+	return "DIAL (right stick up/down): %s  %s" % [d["label"], str(d["format"]) % (dial_value() * float(d.get("scale", 1.0)))]
 
 
 ## Moves through the version list (+1 next, -1 previous), wrapping.
@@ -217,6 +260,8 @@ func place(pos: Vector3, p_heading: float) -> void:
 	global_position = pos - Vector3(0, 1.6, 0)
 	controller.perch(p_heading)
 	global_basis = Basis(Vector3.UP, controller.heading)
+	view_roll = 0.0
+	_last_view_roll = 0.0
 	_align_pending = true
 
 
@@ -231,9 +276,33 @@ func _head_valid() -> bool:
 	return p != null and p.has_tracking_data
 
 
-## Head pose in body space.
+## Head pose in the rig's space, as seen (with any view roll).
 func head_pose() -> Transform3D:
 	return origin.transform * camera.transform
+
+
+## Head pose in body space: what the player's neck does, without view roll.
+func body_head() -> Transform3D:
+	return frame.xform * camera.transform
+
+
+## Places the tracking space: body frame, then the view roll about the line of
+## flight through the head, so the head itself never moves sideways.
+func _place_origin() -> void:
+	var p := body_head().origin
+	origin.transform = Transform3D(Basis(), p) * Transform3D(Basis(Vector3.FORWARD, view_roll), Vector3.ZERO) \
+		* Transform3D(Basis(), -p) * frame.xform
+
+
+func _roll_view(dt: float) -> void:
+	var want := controller.view_roll()
+	if _view_easing:
+		view_roll = move_toward(view_roll, want, deg_to_rad(VIEW_EASE_DEG) * dt)
+		_view_easing = not is_equal_approx(view_roll, want)
+	else:
+		view_roll = want
+	if view_roll != 0.0 or _last_view_roll != 0.0:
+		_place_origin()
 
 
 ## Turns the tracking space so the player's facing is the bird's front. The
@@ -241,8 +310,8 @@ func head_pose() -> Transform3D:
 func _align() -> void:
 	_align_pending = false
 	frame.align(camera.transform)
-	origin.transform = frame.xform
-	neutral_head = head_pose()
+	_place_origin()
+	neutral_head = body_head()
 	controller.recenter(neutral_head)
 	instruments.set_neutral(neutral_head)
 
@@ -274,6 +343,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			instruments.visible = not instruments.visible
 		elif event.physical_keycode == KEY_C:
 			recenter()
+		elif event.physical_keycode == KEY_BRACKETRIGHT:
+			step_dial(1)
+		elif event.physical_keycode == KEY_BRACKETLEFT:
+			step_dial(-1)
 
 
 ## Makes where the player faces now the bird's front, behind a short blink
@@ -282,6 +355,15 @@ func recenter() -> void:
 	_align_pending = true
 	fade = 1.0
 	_apply_fade()
+
+
+## Right stick up or down: one dial step per flick.
+func _read_flick(y: float) -> void:
+	if _flick_armed and absf(y) > FLICK_ON:
+		_flick_armed = false
+		step_dial(1 if y > 0.0 else -1)
+	elif absf(y) < FLICK_OFF:
+		_flick_armed = true
 
 
 func _gather_input(dt: float) -> Dictionary:
@@ -301,6 +383,7 @@ func _gather_input(dt: float) -> Dictionary:
 			input["tracked"] = left.get_has_tracking_data() and right.get_has_tracking_data()
 			input["lt"] = left.get_float(&"trigger")
 			input["rt"] = right.get_float(&"trigger")
+			_read_flick(right.get_vector2(&"primary").y)
 		_:
 			input["intent"] = controller.desktop_intent(dt)
 	return input
@@ -325,14 +408,15 @@ func _physics_process(dt: float) -> void:
 		# On the perch the bird's front follows where the player faces: the bird
 		# turns and the tracking space counter-turns, so the world stays still.
 		var d := frame.follow(camera.transform, PERCH_FOLLOW_S, dt)
-		origin.transform = frame.xform
+		_place_origin()
 		controller.turn_on_perch(d)
 		global_basis = Basis(Vector3.UP, controller.heading)
-		neutral_head = head_pose()
+		neutral_head = body_head()
 		instruments.set_neutral(neutral_head)
 	var input := frame.to_body(raw)
 	var prev_head := camera.global_position
 	var vel := controller.step(input, dt)
+	_roll_view(dt)
 	if not controller.perched:
 		flight_time += dt
 	var tel := controller.telemetry(_last_speed, dt)
@@ -355,6 +439,7 @@ func _physics_process(dt: float) -> void:
 	_update_hud()
 	_update_instruments(dt)
 	_record(input.get("intent", {}), tel)
+	_last_view_roll = view_roll
 	if recorder:
 		recorder.log_tick(self, input, dt)
 
@@ -380,6 +465,7 @@ func _update_instruments(dt: float) -> void:
 		"altitude": altitude, "heading": controller.heading, "dt": dt, "head": head_pose(), "ring": ring,
 		"rings": course.next_ring if course else 0, "ring_count": course.ring_centers.size() if course else 0,
 		"time": flight_time, "impact_s": impact, "perched": controller.perched, "version": VersionList.line(version_id),
+		"dial": dial_line(), "view_roll": view_roll,
 	})
 
 
@@ -418,13 +504,16 @@ func _apply_fade() -> void:
 
 func _process(dt: float) -> void:
 	version_list.tick(dt, controller.perched, neutral_head.origin)
+	version_list.rotation.z = -view_roll
 
 
 func _update_comfort(dt: float) -> void:
 	# C5: close with yaw rate and acceleration, open again after a short hold.
 	var yaw_part := absf(rad_to_deg(controller.yaw_rate)) / float(cfg["vignette_yaw_full_deg"])
 	var accel_part := absf(_tangential) / float(cfg["vignette_accel_full"])
-	var closure := clampf(maxf(yaw_part, accel_part) * float(cfg["vignette_strength"]), 0.0, 1.0)
+	# A rolling view closes it too (only versions with view_roll()).
+	var roll_part := absf(rad_to_deg(view_roll - _last_view_roll)) / dt / float(cfg.get("view_roll_rate_deg", 120.0))
+	var closure := clampf(maxf(maxf(yaw_part, roll_part), accel_part) * float(cfg["vignette_strength"]), 0.0, 1.0)
 	var target := 1.0 - closure * (1.0 - float(cfg["vignette_min_radius"]))
 	if target < vignette_radius:
 		vignette_radius = move_toward(vignette_radius, target, float(cfg["vignette_close_rate"]) * dt)
@@ -468,7 +557,12 @@ func _record(intent: Dictionary = {}, tel: Dictionary = {}) -> void:
 		"path_pitch_deg": float(tel.get("path_pitch_deg", 0.0)),
 		"tangential_accel": float(tel.get("tangential_accel", 0.0)),
 		"vertical_vel": controller.velocity.y,
-		"rig_roll_deg": rad_to_deg(e.z),
+		"rig_roll_deg": rad_to_deg(e.z) + rad_to_deg(view_roll),
+		"view_roll_rate_deg": rad_to_deg(view_roll - _last_view_roll) / get_physics_process_delta_time(),
+		# 1 while an O2 version rolls the view, or the view eases back after one.
+		"view_roll_o2": 1 if controller.cfg.get("view_rolls", false) or _view_easing else 0,
+		"view_roll_easing": 1 if _view_easing else 0,
+		"view_roll_share": float(cfg.get("view_roll_share", 0.0)) if cfg.get("view_rolls", false) else 0.0,
 		"rig_pitch_deg": rad_to_deg(e.x),
 		"vignette": vignette_radius,
 		"fade": fade,

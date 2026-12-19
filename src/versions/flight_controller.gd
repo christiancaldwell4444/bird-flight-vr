@@ -93,6 +93,17 @@ func recenter(_head: Transform3D) -> void:
 	pass
 
 
+## Roll of the player's view, radians, + = right side down. Only versions with
+## a logged override of comfort rule C1 return anything but 0 (ledger O2).
+func view_roll() -> float:
+	return 0.0
+
+
+## Sets the version's one live-tunable value (data/versions.json "dial").
+func set_dial(key: String, value: float) -> void:
+	cfg[key] = value
+
+
 ## Flight-instrument values for the shared overlay and session log. Versions
 ## add what they know (bank, nose pitch, thrust, brake, glide, wing, neutral
 ## head); the overlay shows whichever fields exist. Angles in degrees.

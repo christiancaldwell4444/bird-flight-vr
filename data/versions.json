@@ -1,27 +1,8 @@
 {
-  "_note": "Playable versions in this build, shown in this order in the in-game list. Rule (Luna, 2026-12-14): every build holds the current iteration plus the previous two, no more. Each entry names its own controller, tuning, comfort limits and QA files, so a version is frozen by never editing its files. Older iterations drop off the list (their folders can then be deleted). Entries of the same iteration are variants: switching between them is instant in mid-air. 'card' is the controls card shown on the perch.",
+  "_note": "Playable versions in this build, shown in this order in the in-game list. Rule (Luna, 2026-12-14): every build holds the current iteration plus the previous two, no more. Each entry names its own controller, tuning, comfort limits and QA files, so a version is frozen by never editing its files. Older iterations drop off the list (their folders can then be deleted). Entries of the same iteration are variants: switching between them is instant in mid-air. 'card' is the controls card shown on the perch. 'hidden' entries stay in the files but leave the in-game list and the QA pilot runs. 'dial' is one value the player steps with the right stick; its key is a tuning key of that version.",
   "max_iterations": 3,
-  "default": "v4-a",
+  "default": "v5-a",
   "versions": [
-    {
-      "id": "v2",
-      "iteration": 2,
-      "label": "v2 Air grip: triggers, blended steering",
-      "controller": "res://src/versions/v2/v2_controller.gd",
-      "tuning": "res://data/v2/flight_tuning.json",
-      "variant": "",
-      "limits": "res://data/v2/comfort_limits.json",
-      "scenarios": "res://data/v2/qa_scenarios.json",
-      "autopilot": "res://src/qa/autopilots/v2_autopilot.gd",
-      "card": [
-        "Right trigger: fly where you look",
-        "Left trigger: glide",
-        "Arm tilt + head turn: steer together",
-        "Look up / down: climb / dive",
-        "Arms wide: brake and hover",
-        "Arms down: hover"
-      ]
-    },
     {
       "id": "v3",
       "iteration": 3,
@@ -64,7 +45,8 @@
       "limits": "res://data/v4/comfort_limits.json",
       "autopilot": "res://src/qa/autopilots/v4_autopilot.gd",
       "qa_input": "pose",
-      "canary_controller": "res://src/qa/canaries/v4_canary_controller.gd"
+      "canary_controller": "res://src/qa/canaries/v4_canary_controller.gd",
+      "hidden": true
     },
     {
       "id": "v4-b",
@@ -86,11 +68,12 @@
       "limits": "res://data/v4/comfort_limits.json",
       "autopilot": "res://src/qa/autopilots/v4_autopilot.gd",
       "qa_input": "pose",
-      "canary_controller": "res://src/qa/canaries/v4_canary_controller.gd"
+      "canary_controller": "res://src/qa/canaries/v4_canary_controller.gd",
+      "hidden": true
     },
     {
       "id": "v4-c",
-      "label": "v4-C True glide: real gravity and lift",
+      "label": "v4-C True glide: your favourite, unchanged",
       "variant": "true_glide",
       "scenarios": "res://data/v4/qa_scenarios_c.json",
       "control_spec": "res://data/v4/control_spec_c.json",
@@ -109,6 +92,146 @@
       "autopilot": "res://src/qa/autopilots/v4_autopilot.gd",
       "qa_input": "pose",
       "canary_controller": "res://src/qa/canaries/v4_canary_controller.gd"
+    },
+    {
+      "id": "v5-a",
+      "label": "v5-A Base: v4-C, tighter turns, more sink",
+      "variant": "base",
+      "scenarios": "res://data/v5/qa_scenarios_a.json",
+      "control_spec": "res://data/v5/control_spec_a.json",
+      "limits": "res://data/v5/comfort_limits.json",
+      "card": [
+        "Right trigger: flap.  Left trigger: AIR BRAKE",
+        "Arm tilt: bank.  Brake in a bank: tight turn",
+        "Head: points the nose, slowly",
+        "Arms out: glide, sinking gently",
+        "Arms down or in your lap: hover",
+        "Dial (right stick up or down): how tight you turn"
+      ],
+      "dial": {
+        "key": "turn_tightness",
+        "label": "turn tightness",
+        "steps": [
+          0.85,
+          1.0,
+          1.15,
+          1.3,
+          1.45
+        ],
+        "default": 1.15,
+        "format": "%.2f"
+      },
+      "iteration": 5,
+      "controller": "res://src/versions/v5/v5_controller.gd",
+      "tuning": "res://data/v5/flight_tuning.json",
+      "autopilot": "res://src/qa/autopilots/v5_autopilot.gd",
+      "qa_input": "pose",
+      "canary_controller": "res://src/qa/canaries/v5_canary_controller.gd"
+    },
+    {
+      "id": "v5-b",
+      "label": "v5-B Wing pitch: tilt the controllers",
+      "variant": "wing_pitch",
+      "scenarios": "res://data/v5/qa_scenarios_b.json",
+      "control_spec": "res://data/v5/control_spec_b.json",
+      "limits": "res://data/v5/comfort_limits.json",
+      "card": [
+        "All as v5-A, and NEW:",
+        "Tilt both controllers back: wings lift you",
+        "Tilt both forward: wings drop you",
+        "Tilt back in a bank: tighter turn",
+        "Lower and raise your arms: level wings again",
+        "Dial (right stick up or down): sensitivity"
+      ],
+      "dial": {
+        "key": "wing_pitch_sensitivity",
+        "label": "wing pitch sensitivity",
+        "steps": [
+          0.5,
+          0.75,
+          1.0,
+          1.5,
+          2.0
+        ],
+        "default": 1.0,
+        "format": "%.2f"
+      },
+      "iteration": 5,
+      "controller": "res://src/versions/v5/v5_controller.gd",
+      "tuning": "res://data/v5/flight_tuning.json",
+      "autopilot": "res://src/qa/autopilots/v5_autopilot.gd",
+      "qa_input": "pose",
+      "canary_controller": "res://src/qa/canaries/v5_canary_controller.gd"
+    },
+    {
+      "id": "v5-c",
+      "label": "v5-C Rolling view: you tilt with the bird",
+      "variant": "rolling_view",
+      "scenarios": "res://data/v5/qa_scenarios_c.json",
+      "control_spec": "res://data/v5/control_spec_c.json",
+      "limits": "res://data/v5/comfort_limits_c.json",
+      "card": [
+        "All as v5-A, and NEW:",
+        "Your view rolls when the bird banks",
+        "Your own head tilt works as always",
+        "If it feels bad, turn the dial down",
+        "Dial (right stick up or down): how much it rolls"
+      ],
+      "dial": {
+        "key": "view_roll_share",
+        "label": "view roll",
+        "steps": [
+          0.0,
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        "default": 0.5,
+        "format": "%d%%",
+        "scale": 100
+      },
+      "iteration": 5,
+      "controller": "res://src/versions/v5/v5_controller.gd",
+      "tuning": "res://data/v5/flight_tuning.json",
+      "autopilot": "res://src/qa/autopilots/v5_autopilot.gd",
+      "qa_input": "pose",
+      "canary_controller": "res://src/qa/canaries/v5_canary_controller.gd"
+    },
+    {
+      "id": "v5-d",
+      "label": "v5-D Head and wings both fly",
+      "variant": "head_and_wings",
+      "scenarios": "res://data/v5/qa_scenarios_d.json",
+      "control_spec": "res://data/v5/control_spec_d.json",
+      "limits": "res://data/v5/comfort_limits.json",
+      "card": [
+        "NEW: your wings steer everything",
+        "Tilt controllers back or forward: nose up or down",
+        "Arm tilt: bank.  One hand ahead: turn",
+        "Head (look, turn, tilt): fine control only",
+        "Yank your head: one big, short push",
+        "Triggers as v5-A.  Dial (right stick up or down): head"
+      ],
+      "dial": {
+        "key": "head_authority",
+        "label": "head control",
+        "steps": [
+          0.0,
+          0.5,
+          1.0,
+          1.5,
+          2.0
+        ],
+        "default": 1.0,
+        "format": "%.1f"
+      },
+      "iteration": 5,
+      "controller": "res://src/versions/v5/v5_controller.gd",
+      "tuning": "res://data/v5/flight_tuning.json",
+      "autopilot": "res://src/qa/autopilots/v5_autopilot.gd",
+      "qa_input": "pose",
+      "canary_controller": "res://src/qa/canaries/v5_canary_controller.gd"
     }
   ]
 }
