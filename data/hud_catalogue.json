@@ -1,5 +1,5 @@
 {
-  "_note": "Every KIND of information that could help the player orient and move (Luna, 2026-12-15: identify them all first, make them diegetic later). status: shown = on the instruments now, planned = not yet. label = the word on the instrument (empty when drawn, not written). diegetic_idea = how it could later become part of the world or the crow. Read by src/ui/flight_instruments.gd; tests/test_instruments.gd checks every shown entry has a live value in v5. rating = Luna's own words in playtest 4 (2026-12-19); unrated = not mentioned. only_in = shown only in these versions, where it does something.",
+  "_note": "Every KIND of information that could help the player orient and move (Luna, 2026-12-15: identify them all first, make them diegetic later). status: shown = on the instruments now, planned = not yet. label = the word on the instrument (empty when drawn, not written). diegetic_idea = how it could later become part of the world or the crow. Read by src/ui/flight_instruments.gd; tests/test_instruments.gd checks every shown entry has a live value in v5 and v6. rating = Luna's own words in playtest 4 (2026-12-19); unrated = not mentioned. only_in = shown only in these versions, where it does something.",
   "groups": [
     "orientation",
     "energy",
@@ -341,7 +341,12 @@
       "rating": "unrated",
       "only_in": [
         "v5-b",
-        "v5-d"
+        "v5-d",
+        "v6-0",
+        "v6-a",
+        "v6-b",
+        "v6-c",
+        "v6-d"
       ]
     },
     {
@@ -355,7 +360,12 @@
       "rating": "unrated",
       "only_in": [
         "v5-b",
-        "v5-d"
+        "v5-d",
+        "v6-0",
+        "v6-a",
+        "v6-b",
+        "v6-c",
+        "v6-d"
       ]
     },
     {
@@ -376,6 +386,85 @@
       "source": "arm authority",
       "status": "shown",
       "diegetic_idea": "wings lock open with a soft click when live",
+      "rating": "unrated"
+    },
+    {
+      "id": "wing_control",
+      "label": "WING CONTROL",
+      "group": "control state",
+      "question": "How strongly do my wings steer with my arms held like this, and is my head still steering?",
+      "source": "wing_control, its most, head share",
+      "status": "shown",
+      "diegetic_idea": "wing feathers spread wide open or fold flat as the arms move",
+      "only_in": [
+        "v6-0",
+        "v6-a",
+        "v6-b",
+        "v6-c",
+        "v6-d"
+      ],
+      "rating": "unrated"
+    },
+    {
+      "id": "drag",
+      "label": "AIR DRAG",
+      "group": "energy",
+      "question": "How hard does the air hold me back, and how much of that is my arms?",
+      "source": "drag_now, drag_width",
+      "status": "shown",
+      "diegetic_idea": "feathers flutter and wind roars with the arms out",
+      "only_in": [
+        "v6-b",
+        "v6-d"
+      ],
+      "rating": "unrated"
+    },
+    {
+      "id": "thrust_room",
+      "label": "THRUST",
+      "group": "energy",
+      "question": "How hard could I push with my arms like this, and how hard do I push now?",
+      "source": "thrust_ready, thrust_used",
+      "status": "shown",
+      "diegetic_idea": "how deep the next wingbeat goes",
+      "only_in": [
+        "v6-c",
+        "v6-d"
+      ],
+      "rating": "unrated"
+    },
+    {
+      "id": "who_asks",
+      "label": "",
+      "group": "control state",
+      "question": "Which is steering me, my wings or my head?",
+      "source": "asked_split",
+      "status": "shown",
+      "diegetic_idea": "wingtips and beak each twitch towards what they ask for",
+      "only_in": [
+        "v6-0",
+        "v6-a",
+        "v6-b",
+        "v6-c",
+        "v6-d"
+      ],
+      "rating": "unrated"
+    },
+    {
+      "id": "view_pitch",
+      "label": "",
+      "group": "mode",
+      "question": "How much does my view pitch with the bird, and how do I change it?",
+      "source": "view_pitch_share",
+      "status": "shown",
+      "diegetic_idea": "a setting, for the options menu later",
+      "only_in": [
+        "v6-0",
+        "v6-a",
+        "v6-b",
+        "v6-c",
+        "v6-d"
+      ],
       "rating": "unrated"
     },
     {
@@ -436,7 +525,17 @@
       "source": "data/versions.json dial",
       "status": "shown",
       "diegetic_idea": "none: test tool only",
-      "rating": "unrated"
+      "rating": "unrated",
+      "only_in": [
+        "v5-a",
+        "v5-b",
+        "v5-c",
+        "v5-d",
+        "v6-a",
+        "v6-b",
+        "v6-c",
+        "v6-d"
+      ]
     },
     {
       "id": "air_currents",

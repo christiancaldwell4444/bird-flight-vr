@@ -28,7 +28,10 @@ const SHOT_STATE := {"speed": 18.0, "vertical_speed": 2.4, "heading_deg": 0.0, "
 	"velocity": Vector3(2.0, 2.4, -17.6), "free_look_yaw_deg": 10.0, "free_look_pitch_deg": 8.0,
 	"bank_target_deg": 42.0, "pitch_target_deg": 18.0, "slip_deg": -4.0, "path_turn_deg": 18.0,
 	"lift_available": 2.6, "lift_needed": 1.15, "g_load": 1.2, "stall_speed": 9.7, "max_speed": 100.0, "arm_authority": 1.0,
-	"turn_asked_deg": 27.0, "tilt_used": true, "wing_pitch_deg": 12.0, "tilt_l_deg": 22.0, "tilt_r_deg": 12.0}
+	"turn_asked_deg": 27.0, "tilt_used": true, "wing_pitch_deg": 12.0, "tilt_l_deg": 22.0, "tilt_r_deg": 12.0,
+	"wing_control": 0.82, "wing_control_max": 1.45, "head_control": 0.11, "width_drags": true, "width_thrusts": true,
+	"drag_now": 3.4, "drag_width": 2.1, "thrust_used": 4.0, "thrust_ready": 8.0, "thrust_top": 21.0,
+	"asked_split": {"bank": [38.0, 4.0], "nose": [15.0, 3.0], "turn": [0.0, -2.0]}}
 ## The same bird too slow, sinking towards a wall: warnings on.
 const SHOT_SLOW := {"speed": 7.0, "vertical_speed": -3.5, "bank_deg": -12.0, "nose_pitch_deg": -8.0, "thrust": 0.0, "brake": 0.0,
 	"needs_airspeed": true, "lift_available": 0.5, "slip_deg": 2.0, "path_turn_deg": -6.0, "velocity": Vector3(0.0, -3.5, -6.0),
@@ -42,6 +45,7 @@ func _ready() -> void:
 func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	Main.boot_mode = "bot"
+	Main.boot_version = "v6-d"
 	var main: Main = MAIN.instantiate()
 	add_child(main)
 	await get_tree().physics_frame
@@ -83,7 +87,7 @@ func _run() -> void:
 			bird.instruments._text_wait = 0.0
 			bird.instruments.refresh(state, {"altitude": eye.y, "heading": 0.0, "dt": 0.01, "head": head_t,
 				"ring": Vector3(90, -15, -160) if not on_perch else Vector3(0, -25, -60), "rings": 3, "ring_count": 12, "time": 42.0,
-				"impact_s": INF, "perched": on_perch, "version": VersionList.line(bird.version_id), "dial": bird.dial_line(), "view_roll": 0.0})
+				"impact_s": INF, "perched": on_perch, "version": VersionList.line(bird.version_id), "dial": bird.dial_line(), "view_roll": 0.0, "view_pitch_line": bird.view_pitch_line()})
 		for i in 4:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw

@@ -36,6 +36,14 @@ const ROLL_DIAL := Vector3(-0.86, -0.64, -2.0)
 const PITCH_DIAL := Vector3(-1.26, -0.64, -2.0)
 const YAW_DIAL := Vector3(-1.26, -0.2, -2.0)
 const DIAL_R := 0.17
+## The three arm-width bars: left end, length, and height of each.
+const ARM_X := -0.78
+const ARM_LEN := 0.45
+const ARM_Y := {"wing_control": -1.12, "drag": -1.19, "thrust_room": -1.26}
+const WING_COL := Color(1.0, 0.8, 0.3, 0.95)
+const HEAD_COL := Color(1.0, 0.35, 0.9, 0.95)
+## Full length of the drag bar, m/s lost per second.
+const DRAG_FULL := 16.0
 
 ## Cockpit frame: placed at the neutral eye position, facing neutral forward.
 var frame: Node3D
@@ -54,8 +62,11 @@ var warn_label: Label3D
 var mode_label: Label3D
 var version_label: Label3D
 var dial_label: Label3D
-## Roll of the view (body space, radians): the cockpit rolls with the bird.
+var view_label: Label3D
+var arms_label: Label3D
+## Roll and pitch of the view (body space, radians): the cockpit tilts with the bird.
 var view_roll := 0.0
+var view_pitch := 0.0
 ## Catalogue labels by id.
 var words: Dictionary = {}
 var dial_captions: Array[Label3D] = []
@@ -137,6 +148,9 @@ func build(camera: Node3D) -> void:
 		+ "centre ring: forward (inside it your head does not steer)    left stick click: hide    right stick click: front = where I face"
 	version_label = _label(Vector3(0, 0.84, -DIST), 36, mid, Color(1.0, 0.92, 0.6))
 	dial_label = _label(Vector3(0, 0.77, -DIST), 32, mid, Color(1.0, 0.8, 0.5))
+	view_label = _label(Vector3(0, 0.91, -DIST), 28, mid, Color(1.0, 0.8, 0.5))
+	arms_label = _label(Vector3(ARM_X - 0.03, -1.19, -DIST), 26, HORIZONTAL_ALIGNMENT_RIGHT)
+	arms_label.line_spacing = 5.0
 	for cap in [["ROLL", ROLL_DIAL], ["PITCH", PITCH_DIAL], ["YAW", YAW_DIAL]]:
 		var l := _label((cap[1] as Vector3) + Vector3(0, -0.215, 0), 24, mid, Color(1, 1, 1, 0.7))
 		l.text = cap[0]
@@ -152,9 +166,9 @@ func set_neutral(head: Transform3D) -> void:
 	frame.transform = neutral
 
 
-## The cockpit's axes: neutral view, rolled with the view.
+## The cockpit's axes: neutral view, tilted with the view.
 func cockpit() -> Basis:
-	return Basis(Vector3.FORWARD, view_roll) * neutral.basis
+	return Basis(Vector3.RIGHT, view_pitch) * Basis(Vector3.FORWARD, view_roll) * neutral.basis
 
 
 static func _ring(m: ImmediateMesh, c: Vector3, rx: float, ry: float, col: Color, n: int, clear: bool) -> void:
@@ -262,6 +276,15 @@ func derive(d: Dictionary, world: Dictionary) -> Dictionary:
 	if d.has("turn_asked_deg"):
 		o["pitch_dial"] = [float(o["nose"]), float(d["pitch_target_deg"]), rad_to_deg(asin(clampf(climb / speed, -1.0, 1.0))) if speed > 1.0 else 0.0]
 		o["yaw_dial"] = [float(o["slip"]) if speed > 1.0 else 0.0, turn, float(d["turn_asked_deg"])]
+	if d.has("wing_control"):
+		o["wing_control"] = [float(d["wing_control"]), float(d["wing_control_max"]), float(d["head_control"])]
+		if d["width_drags"]:
+			o["drag"] = [float(d["drag_now"]), float(d["drag_width"])]
+		if d["width_thrusts"]:
+			o["thrust_room"] = [float(d["thrust_used"]), float(d["thrust_ready"]), float(d["thrust_top"])]
+		o["who_asks"] = d["asked_split"]
+	if world.get("view_pitch_line", "") != "":
+		o["view_pitch"] = world["view_pitch_line"]
 	if world.get("dial", "") != "":
 		o["dial"] = world["dial"]
 	o["version"] = str(world.get("version", ""))
@@ -291,6 +314,12 @@ func _write_text() -> void:
 	var w := words
 	version_label.text = l["version"]
 	dial_label.text = l.get("dial", "")
+	view_label.text = l.get("view_pitch", "")
+	var arms := PackedStringArray()
+	for id in ARM_Y:
+		if l.has(id):
+			arms.append(w[id])
+	arms_label.text = "\n".join(arms)
 	var trend: float = l["speed_trend"]
 	speed_label.text = "%s\n%d m/s %s" % [w["speed"], int(round(l["speed"])), "▲" if trend > 0.7 else ("▼" if trend < -0.7 else " ")]
 	var vt: float = l["vertical_trend"]
@@ -346,13 +375,14 @@ func _write_text() -> void:
 ## Redraws everything; see derive() for d and world.
 func refresh(d: Dictionary, world: Dictionary) -> void:
 	view_roll = float(world.get("view_roll", 0.0))
+	view_pitch = float(world.get("view_pitch", 0.0))
 	frame.transform = Transform3D(cockpit(), neutral.origin)
 	live = derive(d, world)
 	var perched: bool = world["perched"]
 	# The perch shows the version list and controls card instead of the panels.
 	for l in dial_captions:
 		l.visible = not perched
-	for l in [speed_label, alt_label, panel_label, turn_label, warn_label, legend_label, mode_label]:
+	for l in [speed_label, alt_label, panel_label, turn_label, warn_label, legend_label, mode_label, arms_label]:
 		l.visible = not perched
 	adi_mesh.clear_surfaces()
 	bars_mesh.clear_surfaces()
@@ -363,6 +393,7 @@ func refresh(d: Dictionary, world: Dictionary) -> void:
 	_draw_guide(d, world["head"])
 	if not perched:
 		_draw_bars()
+		_draw_arm_bars()
 		_draw_attitude()
 	_draw_world_lines(world["head"], float(world["heading"]), perched)
 
@@ -429,6 +460,56 @@ func _draw_bars() -> void:
 		_seg(bars_mesh, [Vector3(xl - 0.04, yn, z), Vector3(xl + 0.04, yn, z)], Color.WHITE)
 
 
+## What the arm width does right now, as bars growing to the right.
+## Wing control: how strongly the wings steer; magenta mark = the head's
+## constant share. Drag: all air resistance, the yellow end = from the arms.
+## Thrust: the mark = what a full pull would give with these arms, filled = in use.
+func _draw_arm_bars() -> void:
+	var z := -DIST
+	var span := func(id: String, from: float, to: float, col: Color) -> void:
+		var y: float = ARM_Y[id]
+		var a := ARM_X + ARM_LEN * clampf(from, 0.0, 1.0)
+		_bar(bars_mesh, a, ARM_LEN * (clampf(to, 0.0, 1.0) - clampf(from, 0.0, 1.0)), y - 0.016, y + 0.016, z, col)
+	var mark := func(id: String, at: float, col: Color) -> void:
+		var x := ARM_X + ARM_LEN * clampf(at, 0.0, 1.0)
+		_seg(bars_mesh, [Vector3(x, ARM_Y[id] - 0.028, z), Vector3(x, ARM_Y[id] + 0.028, z)], col)
+	for id in ARM_Y:
+		if live.has(id):
+			_seg(bars_mesh, [Vector3(ARM_X, ARM_Y[id], z), Vector3(ARM_X + ARM_LEN, ARM_Y[id], z)], DIM_COL)
+	if live.has("wing_control"):
+		# The bar is twice v5-D's control long, the most any dial step gives.
+		var v: Array = live["wing_control"]
+		span.call("wing_control", 0.0, v[0] / 2.0, WING_COL)
+		mark.call("wing_control", v[1] / 2.0, Color.WHITE)
+		mark.call("wing_control", v[2] / 2.0, HEAD_COL)
+	if live.has("drag"):
+		var v: Array = live["drag"]
+		span.call("drag", 0.0, (v[0] - v[1]) / DRAG_FULL, Color(0.7, 0.7, 0.85, 0.8))
+		span.call("drag", (v[0] - v[1]) / DRAG_FULL, v[0] / DRAG_FULL, WING_COL)
+	if live.has("thrust_room"):
+		var v: Array = live["thrust_room"]
+		span.call("thrust_room", 0.0, v[0] / v[2], PATH_COL)
+		mark.call("thrust_room", v[1] / v[2], Color.WHITE)
+
+
+## Who steers: two short ticks inside each dial, yellow = what the wings ask
+## for, magenta = what the head asks for.
+func _draw_who_asks(a: Dictionary) -> void:
+	var tick := func(c: Vector3, dir: Vector2, r0: float, col: Color) -> void:
+		var d := Vector3(dir.x, dir.y, 0)
+		_seg(adi_mesh, [c + d * r0 * DIAL_R, c + d * (r0 + 0.16) * DIAL_R], col)
+	for i in 2:
+		var col: Color = [WING_COL, HEAD_COL][i]
+		var r0: float = [0.42, 0.24][i]
+		var bank := deg_to_rad(clampf(float(a["bank"][i]), -90.0, 90.0))
+		# Roll: from the top, the way the bird's back would lean.
+		tick.call(Vector3.ZERO, Vector2(sin(bank), cos(bank)), r0, col)
+		var nose := deg_to_rad(clampf(float(a["nose"][i]), -90.0, 90.0))
+		tick.call(PITCH_DIAL - ROLL_DIAL, Vector2(cos(nose), sin(nose)), r0, col)
+		var turn := deg_to_rad(clampf(float(a["turn"][i]) * 1.8, -120.0, 120.0))
+		tick.call(YAW_DIAL - ROLL_DIAL, Vector2(sin(turn), cos(turn)), r0, col)
+
+
 ## Attitude dial: the bird's horizon rolled by bank and shifted by nose pitch;
 ## orange = what the arms and head ask for; below it the slip string.
 func _draw_attitude() -> void:
@@ -440,6 +521,8 @@ func _draw_attitude() -> void:
 	if live.has("pitch_dial"):
 		_draw_pitch_dial(live["pitch_dial"])
 		_draw_yaw_dial(live["yaw_dial"])
+	if live.has("who_asks"):
+		_draw_who_asks(live["who_asks"])
 	if live.has("command_echo"):
 		_dial_horizon(live["command_echo"][0], live["command_echo"][1], r * 0.6, ASK_COL, false)
 	_seg(adi_mesh, [Vector3(-0.07, 0, 0), Vector3(-0.02, 0, 0), Vector3(0.02, 0, 0), Vector3(0.07, 0, 0),
