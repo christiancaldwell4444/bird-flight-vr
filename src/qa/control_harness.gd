@@ -11,13 +11,13 @@ extends RefCounted
 ## No scene and no engine nodes: runs in unit tests and in the QA runner.
 
 const DT := 1.0 / 72.0
-const OUTPUTS := ["bank_deg", "nose_pitch_deg", "yaw_rate_deg", "speed", "climb", "brake", "path_turn_deg", "slip_deg", "wing_pitch_deg", "view_roll_deg"]
+const OUTPUTS := ["bank_deg", "nose_pitch_deg", "yaw_rate_deg", "speed", "climb", "brake", "path_turn_deg", "slip_deg", "wing_pitch_deg", "view_roll_deg", "view_pitch_deg"]
 ## Largest |effect| an output marked "none" may show.
-const NONE_TOL := {"bank_deg": 1.0, "nose_pitch_deg": 1.0, "yaw_rate_deg": 0.5, "speed": 0.5, "climb": 0.3, "brake": 0.05, "path_turn_deg": 0.5, "slip_deg": 1.0, "wing_pitch_deg": 0.5, "view_roll_deg": 0.1}
+const NONE_TOL := {"bank_deg": 1.0, "nose_pitch_deg": 1.0, "yaw_rate_deg": 0.5, "speed": 0.5, "climb": 0.3, "brake": 0.05, "path_turn_deg": 0.5, "slip_deg": 1.0, "wing_pitch_deg": 0.5, "view_roll_deg": 0.1, "view_pitch_deg": 0.6}
 const SIGNED_KEYS := ["arm_deg", "head_yaw_deg", "head_pitch_deg", "head_roll_deg", "hand_pitch_deg", "sweep_deg"]
 const LABELS := {"bank_deg": ["bank", "deg"], "nose_pitch_deg": ["nose", "deg"], "yaw_rate_deg": ["turn rate", "deg/s"],
 	"speed": ["speed", "m/s"], "climb": ["climb", "m/s"], "brake": ["air brake", ""],
-	"path_turn_deg": ["path turn", "deg/s"], "slip_deg": ["sideslip", "deg"], "wing_pitch_deg": ["wing pitch", "deg"], "view_roll_deg": ["view roll", "deg"]}
+	"path_turn_deg": ["path turn", "deg/s"], "slip_deg": ["sideslip", "deg"], "wing_pitch_deg": ["wing pitch", "deg"], "view_roll_deg": ["view roll", "deg"], "view_pitch_deg": ["view pitch", "deg"]}
 
 var entry: Dictionary
 var spec: Dictionary
@@ -72,7 +72,9 @@ static func sample(c: FlightController) -> Dictionary:
 		"brake": float(d.get("brake", 0.0)), "bank_target_deg": float(d.get("bank_target_deg", 0.0)),
 		"heading": float(d["heading"]), "velocity": d["velocity"],
 		"path_turn_deg": float(d.get("path_turn_deg", 0.0)), "slip_deg": float(d.get("slip_deg", 0.0)),
-		"wing_pitch_deg": float(d.get("wing_pitch_deg", 0.0)), "view_roll_deg": float(d.get("view_roll_deg", 0.0))}
+		"wing_pitch_deg": float(d.get("wing_pitch_deg", 0.0)), "view_roll_deg": float(d.get("view_roll_deg", 0.0)),
+		"view_pitch_deg": float(d.get("view_pitch_deg", 0.0)), "wing_control": float(d.get("wing_control", 1.0)),
+		"drag_width": float(d.get("drag_width", 0.0)), "thrust_used": float(d.get("thrust_used", 0.0))}
 
 
 ## Perches, calibrates arm span, captures neutral, launches at the trim's
@@ -326,17 +328,78 @@ func brake_turn_check(sd: int) -> Array:
 func one_change_check(sd: int) -> Array:
 	if not spec.has("one_change"):
 		return []
-	var o: Dictionary = spec["one_change"]
+	var out: Array = []
+	for o in spec["one_change"] if spec["one_change"] is Array else [spec["one_change"]]:
+		out.append(_one_change(o, sd))
+	return out
+
+
+## o.cfg (optional) switches this variant's own change off, to show nothing else differs.
+func _one_change(o: Dictionary, sd: int) -> Dictionary:
 	var segs: Array = o["poses"].map(func(p): return {"pose": p, "dur": o["dur"]})
 	var base := ControlHarness.new(VersionRegistry.entry(o["base"]), spec)
 	var a := base.trial(o["trim"], sd, segs)
+	var saved := cfg_over
+	cfg_over = _merged(cfg_over, o.get("cfg", {}))
 	var b := trial(o["trim"], sd, segs)
+	cfg_over = saved
 	var worst := 0.0
 	for i in a.size():
 		for k in ["bank_deg", "nose_pitch_deg", "yaw_rate_deg", "speed", "climb", "brake"]:
 			worst = maxf(worst, absf(float(a[i][k]) - float(b[i][k])))
-	return [_chk("one change: largest difference from %s" % o["base"], "one change", worst <= float(o["tolerance"]), snappedf(worst, 0.001), "<= %s" % o["tolerance"])]
+	return _chk("one change: largest difference from %s" % o["base"], "one change", worst <= float(o["tolerance"]), snappedf(worst, 0.001), "<= %s" % o["tolerance"])
 
+
+## The same thing done at several arm widths (spec "width"). Each entry names
+## a trim, the widths, an input (or none), what to read (metric) and how (of):
+##   effect = steady change against no input, peak = its largest, end = the
+##   value itself at the end, tightness = turn rate against a plain level turn.
+## law: rising or falling with every step of width, same = no difference beyond tol.
+## first / last: allowed range at the narrowest and the widest.
+func width_check(sd: int, only: String = "") -> Array:
+	var out: Array = []
+	for w in spec.get("width", []):
+		if only != "" and w["name"] != only:
+			continue
+		var vals: Array = w["spreads"].map(func(s): return _at_width(w, float(s), sd))
+		var shown: Array = vals.map(func(v): return snappedf(v, 0.01))
+		var g: String = w["name"]
+		if w["law"] == "same":
+			var gap: float = vals.max() - vals.min()
+			out.append(_chk("%s: same at every arm width" % g, g, gap <= float(w["tol"]), shown, "within %s" % w["tol"]))
+		else:
+			var sgn := -1.0 if w["law"] == "falling" else 1.0
+			var ok := true
+			for i in range(1, vals.size()):
+				ok = ok and (vals[i] - vals[i - 1]) * sgn > 0.0
+			out.append(_chk("%s: %s with arm width" % [g, "grows" if sgn > 0.0 else "falls"], g, ok, shown, w["law"]))
+		for end in [["first", 0], ["last", -1]]:
+			if w.has(end[0]):
+				var r: Array = w[end[0]]
+				out.append(_chk("%s: %s" % [g, "arms in" if end[1] == 0 else "arms out"], g, vals[end[1]] >= r[0] and vals[end[1]] <= r[1], shown[end[1]], r))
+	return out
+
+
+func _at_width(w: Dictionary, spread: float, sd: int) -> float:
+	var kept_spec := spec
+	var kept_cfg := cfg_over
+	spec = spec.duplicate(true)
+	spec["trims"][w["trim"]]["pose"]["spread"] = spread
+	cfg_over = _merged(cfg_over, w.get("cfg", {}))
+	var got := 0.0
+	match w["of"]:
+		"end", "tightness":
+			var rows := trial(w["trim"], sd, [{"pose": w.get("input", {}), "dur": w["dur"]}])
+			if w["of"] == "end":
+				got = absf(float(rows[-1][w["metric"]]))
+			else:
+				got = float(_turn_formula("", rows, INF)["value"])
+		_:
+			var fx := step_effects({"trim": w["trim"], "input": w["input"], "dur": w["dur"], "ramp": w.get("ramp", 0.0)}, sd)
+			got = absf(float(fx[w["metric"]]["steady" if w["of"] == "effect" else "maxabs"]))
+	spec = kept_spec
+	cfg_over = kept_cfg
+	return got
 
 ## Every dial step: monotonic, and the turn stays within the comfort caps.
 func dial_check(sd: int) -> Array:
@@ -433,6 +496,9 @@ func run(seeds: Array = []) -> Dictionary:
 				checks.append(_chk("%s: more input never gives less %s" % [st["name"], st["primary"]], st["name"], mono, vals, "non-decreasing"))
 		t63s[st["name"]] = per_seed.map(func(f): return f[st["primary"]]["t63"]).max()
 		table.append({"name": st["name"], "plain": st["plain"], "result": _plain(st, per_seed)})
+	for w in spec.get("width", []):
+		var got: Array = w["spreads"].map(func(s): return snappedf(_at_width(w, float(s), int(seeds[0])), 0.01))
+		table.append({"name": w["name"], "plain": w["plain"], "result": "arm width %s of reach: %s" % [str(w["spreads"]), str(got)]})
 	checks.append_array(_harmony(t63s))
 	for sd in seeds:
 		checks.append_array(thrust_check(int(sd)))
@@ -444,6 +510,7 @@ func run(seeds: Array = []) -> Dictionary:
 		checks.append_array(glide_check(int(sd)))
 		checks.append_array(brake_turn_check(int(sd)))
 		checks.append_array(one_change_check(int(sd)))
+		checks.append_array(width_check(int(sd)))
 	checks.append_array(dial_check(int(seeds[0])))
 	checks.append_array(switch_check(int(seeds[0])))
 	var ok := true
@@ -568,6 +635,7 @@ func canaries(sd: int = 1) -> Array:
 			"neutral stop":
 				res = h.neutral_checks(int(cn.get("seed", sd)))
 			_:
+				res = h.width_check(sd, by)
 				for st in spec["steps"]:
 					if st["name"] == by:
 						res = h.step_checks(st, h.step_effects(st, sd))

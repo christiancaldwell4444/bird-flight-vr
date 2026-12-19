@@ -17,7 +17,8 @@ const POSE_KEYS := ["head", "left", "right"]
 const CTL_KEYS := ["arm_deg", "arm_trim_deg", "head_pitch_deg", "head_yaw_deg", "bank_target_deg",
 	"pitch_target_deg", "rudder_deg_s", "wing", "rest", "thrust", "brake", "glide", "bank_deg", "nose_pitch_deg",
 	"slip_deg", "path_turn_deg", "lift_available", "g_load",
-	"wing_pitch_deg", "tilt_l_deg", "tilt_r_deg", "sweep_deg", "head_roll_deg", "view_roll_deg"]
+	"wing_pitch_deg", "tilt_l_deg", "tilt_r_deg", "sweep_deg", "head_roll_deg", "view_roll_deg",
+	"view_pitch_deg", "arm_width", "wing_control", "drag_now", "drag_width", "thrust_ready", "thrust_used"]
 
 var file: FileAccess
 var path := ""
@@ -42,7 +43,7 @@ func start(mode: String) -> void:
 	cols.append_array(PackedStringArray(CTL_KEYS))
 	cols.append_array(PackedStringArray(["x", "y", "z", "speed", "vertical_speed", "heading_deg", "yaw_rate_deg",
 		"tangential_accel", "perched", "rings", "crash_state", "vignette", "altitude",
-		"facing_deg", "dial"]))
+		"facing_deg", "dial", "view_pitch_share"]))
 	file.store_line(",".join(cols))
 
 
@@ -70,7 +71,8 @@ func log_tick(rig: BirdRig, input: Dictionary, dt: float) -> void:
 		str(snappedf(rig._tangential, 0.01)), "1" if rig.controller.perched else "0",
 		str(rig.course.next_ring if rig.course else 0), rig.crash_state, str(snappedf(rig.vignette_radius, 0.01)),
 		str(snappedf(rig.altitude, 0.1)), str(snappedf(rad_to_deg(rig.frame.yaw), 0.1)),
-		"" if is_nan(rig.dial_value()) else str(rig.dial_value())]))
+		"" if is_nan(rig.dial_value()) else str(rig.dial_value()),
+		str(rig.cfg["view_pitch_share"]) if rig.cfg.has("view_pitch_share") else ""]))
 	file.store_line(",".join(vals))
 	_since_flush += dt * EVERY
 	if _since_flush >= 2.0:

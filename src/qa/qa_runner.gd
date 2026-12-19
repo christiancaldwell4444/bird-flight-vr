@@ -10,7 +10,8 @@ extends Node
 ## the scenario count, and tools/qa.ps1 checks both.
 
 const MAIN := preload("res://src/main.tscn")
-const OUT := "res://qa-out"
+## Where results go; --out=<folder> under qa-out keeps runs side by side apart.
+var OUT := "res://qa-out"
 
 var dt := 1.0 / 72.0
 
@@ -22,6 +23,8 @@ func _ready() -> void:
 ## Runs every version's scenarios (data/versions.json), each against its own
 ## comfort limits, then the version's cross-scenario relations.
 func _run() -> void:
+	if _arg("--out") != "":
+		OUT = "res://qa-out/" + _arg("--out")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	dt = 1.0 / float(Engine.physics_ticks_per_second)
 	var only := _arg("--only")

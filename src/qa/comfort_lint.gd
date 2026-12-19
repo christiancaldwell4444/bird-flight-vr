@@ -17,21 +17,38 @@ static func check(rows: Array, limits: Dictionary, dt: float) -> Dictionary:
 
 	# C1: the rig never rolls or pitches. Under override O2 the view may roll
 	# with the bank: at most the dial's share of the largest bank, rate capped.
+	# Under O3 it may pitch with the nose in the same way.
 	var max_roll := 0.0
 	var max_pitch := 0.0
 	var over := 0.0
 	var max_roll_rate := 0.0
+	var over_pitch := 0.0
+	var max_pitch_rate := 0.0
+	var pitch_wrong := 0.0
 	for r in rows:
 		# Passing through an O2 version in mid-air is judged by its rate only.
 		if int(r.get("view_roll_o2", 0)) == 0:
 			max_roll = maxf(max_roll, absf(r["rig_roll_deg"]))
 		max_roll_rate = maxf(max_roll_rate, absf(r.get("view_roll_rate_deg", 0.0)))
-		max_pitch = maxf(max_pitch, absf(r["rig_pitch_deg"]))
+		# Easing back to level after an O3 version is judged by its rate only.
+		if limits.has("C1_view_pitch_max_nose_deg") or int(r.get("view_roll_easing", 0)) == 0:
+			max_pitch = maxf(max_pitch, absf(r["rig_pitch_deg"]))
+		max_pitch_rate = maxf(max_pitch_rate, absf(r.get("view_pitch_rate_deg", 0.0)))
+		if limits.has("C1_view_pitch_max_nose_deg") and int(r.get("view_roll_easing", 0)) == 0:
+			over_pitch = maxf(over_pitch, absf(r["rig_pitch_deg"]) - float(r["view_pitch_share"]) * float(limits["C1_view_pitch_max_nose_deg"]))
+			# Nose clearly up must never show a view clearly down, or the other way round.
+			if absf(r["nose_pitch_deg"]) > 20.0 and signf(r["nose_pitch_deg"]) != signf(r["rig_pitch_deg"]):
+				pitch_wrong = maxf(pitch_wrong, absf(r["rig_pitch_deg"]))
 		if limits.has("C1_view_roll_max_bank_deg") and int(r.get("view_roll_easing", 0)) == 0:
 			over = maxf(over, absf(r["rig_roll_deg"]) - float(r["view_roll_share"]) * float(limits["C1_view_roll_max_bank_deg"]))
 	var l1 := float(limits["C1_max_rig_roll_pitch_deg"])
 	if limits.has("C1_view_roll_max_bank_deg"):
-		rules["C1_no_view_pitch"] = _rule(max_pitch <= l1, max_pitch, l1, "max rig pitch, degrees")
+		if limits.has("C1_view_pitch_max_nose_deg"):
+			rules["C1_view_pitch_within_share"] = _rule(over_pitch <= l1, maxf(over_pitch, 0.0), l1, "view pitch beyond its share of the steepest nose, degrees")
+			rules["C1_view_pitch_rate"] = _rule(max_pitch_rate <= float(limits["C1_view_pitch_max_rate_deg"]), max_pitch_rate, float(limits["C1_view_pitch_max_rate_deg"]), "max view pitch rate, degrees per second")
+			rules["C1_view_pitch_right_way"] = _rule(pitch_wrong <= 5.0, pitch_wrong, 5.0, "view pitched against a steep nose, degrees")
+		else:
+			rules["C1_no_view_pitch"] = _rule(max_pitch <= l1, max_pitch, l1, "max rig pitch, degrees")
 		rules["C1_view_roll_within_dial"] = _rule(over <= l1, maxf(over, 0.0), l1, "view roll beyond the dial's share of the largest bank, degrees")
 		rules["C1_view_roll_rate"] = _rule(max_roll_rate <= float(limits["C1_view_roll_max_rate_deg"]), max_roll_rate, float(limits["C1_view_roll_max_rate_deg"]), "max view roll rate, degrees per second")
 	else:

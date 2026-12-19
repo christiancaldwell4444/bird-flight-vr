@@ -206,11 +206,24 @@ func _body(rows: Array, flying: Array, dt: float) -> void:
 	if not banked.is_empty():
 		var braked := banked.filter(func(r): return _f(r, "lt") > 0.3).size()
 		out.append("- Banked beyond 25 degrees for %.0f%% of flight, with the air brake on for %.0f%% of that." % [100.0 * banked.size() / flying.size(), 100.0 * braked / banked.size()])
-	if rows[0].has("dial") and rows[0]["dial"] != "":
+	var wings := flying.map(func(r): return _f(r, "wing"))
+	if not is_nan(_at(wings, 0.5)):
+		out.append("- Arm width in flight, share of your own reach: usually %.2f, between %.2f and %.2f 90%% of the time." % [_at(wings, 0.5), _at(wings, 0.05), _at(wings, 0.95)])
+	if flying[0].has("wing_control") and flying[0]["wing_control"] != "":
+		var wc := flying.map(func(r): return _f(r, "wing_control"))
+		out.append("- Wing control (1 = as v5-D): usually %.2f, between %.2f and %.2f 90%% of the time." % [_at(wc, 0.5), _at(wc, 0.05), _at(wc, 0.95)])
+		var pulls := flying.filter(func(r): return _f(r, "rt") > 0.5)
+		if not pulls.is_empty():
+			out.append("- Right trigger pulled for %.0f%% of flight, %.0f%% of that with the arms nearly in (width below 0.25)." % [100.0 * pulls.size() / flying.size(),
+				100.0 * pulls.filter(func(r): return _f(r, "arm_width") < 0.25).size() / pulls.size()])
+	for pair in [["dial", "Dial"], ["view_pitch_share", "View pitch share"]]:
+		var key: String = pair[0]
+		if not rows[0].has(key) or rows[0][key] == "":
+			continue
 		var time := {}
 		for r in flying:
-			time[r["dial"]] = time.get(r["dial"], 0.0) + dt
-		out.append("- Dial: seconds flown at each value %s; last value %s." % [str(time.keys().map(func(k): return "%s: %.0f s" % [k, time[k]])), rows[-1]["dial"]])
+			time[r[key]] = time.get(r[key], 0.0) + dt
+		out.append("- %s: seconds flown at each value %s; last value %s." % [pair[1], str(time.keys().map(func(k): return "%s: %.0f s" % [k, time[k]])), rows[-1][key]])
 
 
 ## Human replay: feeds the recorded poses and triggers through the default

@@ -23,8 +23,8 @@ func test_catalogue_entries_are_complete() -> void:
 			assert_str(e[k]).override_failure_message("%s lacks %s" % [e["id"], k]).is_not_empty()
 
 
-func test_every_shown_entry_has_a_live_value_in_v5() -> void:
-	for id in ["v5-a", "v5-b", "v5-c", "v5-d"]:
+func test_every_shown_entry_has_a_live_value_in_v5_and_v6() -> void:
+	for id in ["v5-a", "v5-b", "v5-c", "v5-d", "v6-0", "v6-a", "v6-b", "v6-c", "v6-d"]:
 		Main.boot_mode = "bot"
 		Main.boot_version = id
 		var main: Main = MAIN.instantiate()

@@ -139,7 +139,7 @@ func input(p: Dictionary, t: float) -> Dictionary:
 	else:
 		var half := sep_for_spread(float(p.get("spread", 0.5))) * 0.5
 		var a := deg_to_rad(float(p.get("arm_deg", 0.0)))
-		var center := Vector3(0, eye - 0.3, -0.25)
+		var center := Vector3(0, eye - float(p.get("drop", 0.3)), -0.25)
 		var line := Basis(Vector3.UP, deg_to_rad(-float(p.get("sweep_deg", 0.0)))) * Vector3(half * cos(a), -half * sin(a), 0)
 		lp = center - line
 		rp = center + line
